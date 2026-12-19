@@ -101,7 +101,7 @@ export default function EditChurchBulletinBoard() {
       boardType: String(BoardType.CHURCH_BULLETIN),
     });
 
-    const response = await fetch(`${toUploadUrl}/uploads/check-exists?${query.toString()}`, {
+    const response = await fetch(`${toUploadUrl('/uploads/check-exists')}?${query.toString()}`, {
       credentials: 'include',
     });
 
@@ -135,7 +135,7 @@ export default function EditChurchBulletinBoard() {
     formData.append('boardType', String(BoardType.CHURCH_BULLETIN));
     formData.append('subPath', subPath);
 
-    const response = await fetch(`${toUploadUrl}/uploads/file`, {
+    const response = await fetch(`${toUploadUrl('/uploads/file')}`, {
       method: 'POST',
       body: formData,
       credentials: 'include',

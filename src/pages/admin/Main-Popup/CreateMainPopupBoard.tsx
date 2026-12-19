@@ -68,7 +68,7 @@ export default function CreateMainPopupBoard() {
       boardType: String(BoardType.CHURCH_MAIN_POPUP),
     });
 
-    const response = await fetch(`${toUploadUrl}/uploads/check-exists?${query.toString()}`, {
+    const response = await fetch(`${toUploadUrl('/uploads/check-exists')}?${query.toString()}`, {
       credentials: 'include',
     });
 
@@ -103,7 +103,7 @@ export default function CreateMainPopupBoard() {
     formData.append('boardType', String(BoardType.CHURCH_MAIN_POPUP));
     formData.append('subPath', orientation);
 
-    const response = await fetch(`${toUploadUrl}/uploads/file`, {
+    const response = await fetch(`${toUploadUrl('/uploads/file')}`, {
       method: 'POST',
       body: formData,
       credentials: 'include',
