@@ -9,9 +9,11 @@ import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBloc
 import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { useMe } from '../../../hooks/useMe';
-import { EDIT_CHURCH_ALBUM_BOARD, FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY } from '../../../types/grapql_call';
+import {
+  EDIT_CHURCH_ALBUM_BOARD,
+  FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY,
+} from '../../../types/grapql_call';
 import ChurchAlbumBlockToolbar from '../../../components/AdminComponents/ChurchAlbumBlockToolbar';
-
 
 export default function EditChurchAlbumBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_ALBUM);
@@ -27,33 +29,26 @@ export default function EditChurchAlbumBoard() {
   const [blocks, setBlocks] = useState<BoardBlock[]>([]);
   const [uploading, setUploading] = useState(false);
 
-  // 🚀 fileUrls 상태 삭제됨
-
   const { data: boardData, loading: boardLoading } = useQuery(FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY, {
     variables: { id: Number(id) },
     skip: !id,
-    fetchPolicy: 'network-only', // 🚀 캐시를 무시하고 서버 데이터를 우선함
+    fetchPolicy: 'network-only', // 캐시를 무시하고 서버 데이터를 우선함
   });
 
   const [editBoard, { loading: editLoading }] = useMutation(EDIT_CHURCH_ALBUM_BOARD);
 
-// 🚀 유튜브 ID 추출 유틸 (Shorts 포함 모든 주소 대응)
+  // 🚀 유튜브 ID 추출 유틸
   const getYoutubeId = (url: string) => {
-    // shorts/ 경로를 인식할 수 있도록 정규식 업데이트
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
     const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
+    return match && match[2].length === 11 ? match[2] : null;
   };
 
-  // ✅ S3 업로드 함수 추가 (에러 해결 포인트)
-  // 1. 가공 및 검증 함수 업데이트
+  // 파일명 검증 유틸
   const getSafeFileData = (
     file: File,
   ): { safeName: string; isValid: boolean; message?: string } => {
-    // 공백을 하이픈(-)으로 치환 (연속된 공백도 하나로 치환)
     const safeName = file.name.replace(/\s+/g, '-');
-
-    // 치환된 이름에서 나머지 금지 특수문자 체크 (공백 제외됨)
     const forbiddenChars = /[\\<>|^!*{}[\]"`~#()+=,;: @&]/;
 
     if (forbiddenChars.test(safeName)) {
@@ -75,8 +70,8 @@ export default function EditChurchAlbumBoard() {
     return { safeName, isValid: true };
   };
 
-  // 2. S3 업로드 함수 수정 (이름 전달 방식 변경)
-  const uploadFileToS3 = async (file: File): Promise<string> => {
+  // 🚀 S3 및 홈서버(Local) 공용 통합 파일 업로드 함수
+  const uploadFile = async (file: File): Promise<string> => {
     const { safeName, isValid, message } = getSafeFileData(file);
 
     if (!isValid) {
@@ -84,42 +79,36 @@ export default function EditChurchAlbumBoard() {
     }
 
     const formData = new FormData();
-    // 💡 포인트: 파일명을 굳이 encodeURIComponent 하지 않고
-    // 새 File 객체를 만들어 safeName만 적용하는 것이 안정적입니다.
     const renamedFile = new File([file], safeName, { type: file.type });
 
     formData.append('file', renamedFile);
     formData.append('boardType', BoardType.CHURCH_ALBUM);
 
-    try {
-      const response = await fetch('http://localhost:4000/uploads/file', {
-        method: 'POST',
-        body: formData,
-        // 💡 중요: Content-Type 헤더를 수동으로 설정하지 마세요.
-        // 브라우저가 boundary를 포함해 자동으로 설정하게 두어야 합니다.
-      });
+    const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:4000';
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || '서버 업로드 실패');
-      }
+    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
+      method: 'POST',
+      body: formData,
+    });
 
-      const data = await response.json();
-      return data.url;
-    } catch (error: any) {
-      throw error;
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || '서버 파일 업로드 실패');
     }
+
+    const data = await response.json();
+    return data.url; // 백엔드에서 S3 URL 또는 로컬 서버 저장 URL이 반환됨
   };
+
   // 데이터 초기화 및 본인 확인
   useEffect(() => {
-    // 1. 데이터 로딩 중이거나 응답이 없는 경우 바로 종료
     if (meLoading || boardLoading) return;
     if (!boardData?.findChurchAlbumBoardById?.ok) return;
 
     const board = boardData.findChurchAlbumBoardById.result;
     const me = meData?.me;
 
-    // 2. 권한 체크 (id 기반 비교)
+    // 권한 체크
     if (me && board) {
       const isAdmin = me.role === 'Admin' || me.role === 'SuperAdmin';
       const isOwner = board.user?.id && Number(me.id) === Number(board.user.id);
@@ -130,35 +119,31 @@ export default function EditChurchAlbumBoard() {
         return;
       }
 
-      // 3. 필드 데이터 세팅
       setTitle(board.title || '');
       setAuthor(board.author || '');
 
-      // 4. 블록 데이터 가공 (UI 블록용으로 변환)
       if (board.blocks) {
         const initialBlocks: BoardBlock[] = board.blocks.map((b: any) => {
           const isImage = b.type === 'IMAGE';
-          const isVideo = b.type === 'VIDEO'; // 🚀 VIDEO 타입 체크 추가
+          const isVideo = b.type === 'VIDEO';
 
-          // 🔥 S3 URL에서 파일명만 추출한 뒤, 앞에 붙은 타임스탬프(UUID 역할) 제거
           let processedFileName = '';
           if (isImage && b.url) {
             const fullFileName = b.url.split('/').pop() || '';
-            // 첫 번째 '_' 이후의 문자열을 가져옴 (없으면 전체 반환)
             const underscoreIndex = fullFileName.indexOf('_');
-            processedFileName = underscoreIndex !== -1 
-              ? decodeURIComponent(fullFileName.substring(underscoreIndex + 1)) 
-              : decodeURIComponent(fullFileName);
+            processedFileName =
+              underscoreIndex !== -1
+                ? decodeURIComponent(fullFileName.substring(underscoreIndex + 1))
+                : decodeURIComponent(fullFileName);
           }
-          
+
           return {
             id: uuid(),
-            type: b.type.toLowerCase(), // 'TEXT' -> 'text'
+            type: b.type.toLowerCase(),
             content: b.content || '',
-            url: isVideo ? b.url : '', // 🚀 중요: 영상인 경우 url을 반드시 넣어줘야 함!
+            url: isVideo ? b.url : '',
             previewUrl: isImage ? b.url : '',
-            fileName: isImage ? b.url.split('/').pop() : '',
-            // 🚀 서버의 thumbnailUrl과 현재 블록의 url이 같으면 썸네일 활성화
+            fileName: isImage ? processedFileName : '',
             isThumbnail: isImage && b.url === board.thumbnailUrl,
             selected: false,
           };
@@ -169,7 +154,7 @@ export default function EditChurchAlbumBoard() {
   }, [boardData, boardLoading, meData, meLoading, navigate]);
 
   /* =============================
-      블록 핸들러 (Create 로직과 동일하게 유지)
+      블록 핸들러
   ============================== */
   const addTextBlock = () =>
     setBlocks((prev) => [...prev, { id: uuid(), type: 'text', content: '', selected: false }]);
@@ -193,7 +178,6 @@ export default function EditChurchAlbumBoard() {
     setBlocks((prev) => [...prev, ...newBlocks]);
   };
 
-  // 🚀 영상 블록 추가 로직
   const addVideoBlock = () => {
     const url = window.prompt('유튜브 영상 주소를 입력해주세요.');
     if (!url) return;
@@ -203,7 +187,12 @@ export default function EditChurchAlbumBoard() {
 
     setBlocks((prev) => [
       ...prev,
-      { id: uuid(), type: 'video', url: `https://www.youtube.com/embed/${videoId}`, selected: false }
+      {
+        id: uuid(),
+        type: 'video',
+        url: `https://www.youtube.com/embed/${videoId}`,
+        selected: false,
+      },
     ]);
   };
 
@@ -211,17 +200,12 @@ export default function EditChurchAlbumBoard() {
     setBlocks((prev) =>
       prev.map((block) => {
         if (block.id === blockId && block.type === 'video') {
-          // 1. 입력된 주소에서 유튜브 ID를 추출합니다.
           const videoId = getYoutubeId(url);
-          
-          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고, 
-          // 아직 타이핑 중이거나 잘못된 주소라면 입력한 url 그대로 둡니다.
           const nextUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
-          
           return { ...block, url: nextUrl };
         }
         return block;
-      })
+      }),
     );
   };
 
@@ -267,6 +251,7 @@ export default function EditChurchAlbumBoard() {
       }),
     );
   };
+
   /* =============================
       제출 로직 (수정)
   ============================== */
@@ -278,32 +263,28 @@ export default function EditChurchAlbumBoard() {
       const finalBlocks = [];
       let finalThumbnailUrl = '';
 
-      // 1. 순차적으로 블록 처리 및 업로드
-    for (const block of blocks) {
-      if (block.type === 'text') {
-        finalBlocks.push({ type: 'TEXT', content: block.content });
-      } else if (block.type === 'image') {
-        // 이미지가 새로 첨부된 경우만 S3 업로드, 아니면 기존 URL 유지
-        const url = block.file ? await uploadFileToS3(block.file) : block.previewUrl;
-        finalBlocks.push({ type: 'IMAGE', url });
+      for (const block of blocks) {
+        if (block.type === 'text') {
+          finalBlocks.push({ type: 'TEXT', content: block.content });
+        } else if (block.type === 'image') {
+          // 새로 첨부된 경우만 통합 업로드 함수 호출, 아니면 기존 URL 유지
+          const url = block.file ? await uploadFile(block.file) : block.previewUrl;
+          finalBlocks.push({ type: 'IMAGE', url });
 
-        // 사용자가 명시적으로 썸네일로 선택한 경우
-        if (block.isThumbnail) {
-          finalThumbnailUrl = url;
+          if (block.isThumbnail) {
+            finalThumbnailUrl = url;
+          }
+        } else if (block.type === 'video') {
+          finalBlocks.push({ type: 'VIDEO', url: block.url });
         }
-      } else if (block.type === 'video') {
-        // 🚀 영상 블록 추가 (유튜브 URL 등)
-        finalBlocks.push({ type: 'VIDEO', url: block.url });
       }
-    }
 
-    // 2. 만약 선택된 썸네일이 없다면, 첫 번째 이미지의 URL을 썸네일로 사용
-    if (!finalThumbnailUrl) {
-      const firstImage = finalBlocks.find((b) => b.type === 'IMAGE');
-      if (firstImage) {
-        finalThumbnailUrl = (firstImage as any).url;
+      if (!finalThumbnailUrl) {
+        const firstImage = finalBlocks.find((b) => b.type === 'IMAGE');
+        if (firstImage) {
+          finalThumbnailUrl = (firstImage as any).url;
+        }
       }
-    }
 
       const result = await editBoard({
         variables: {
@@ -312,15 +293,14 @@ export default function EditChurchAlbumBoard() {
             title: title.trim(),
             blocks: finalBlocks,
             thumbnailUrl: finalThumbnailUrl,
-            // 🚀 fileUrls: fileUrls 삭제
           },
         },
         refetchQueries: [
           {
             query: FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY,
-            variables: {id: Number(id)}
-          }
-        ]
+            variables: { id: Number(id) },
+          },
+        ],
       });
 
       if (result.data?.editChurchAlbumBoard.ok) {
@@ -333,9 +313,9 @@ export default function EditChurchAlbumBoard() {
           alert(result.data?.editChurchAlbumBoard.error || '수정 실패');
         }
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
-      alert('오류가 발생했습니다.');
+      alert(`오류가 발생했습니다: ${e.message || '서버 통신 장애'}`);
     } finally {
       setUploading(false);
     }
@@ -388,42 +368,47 @@ export default function EditChurchAlbumBoard() {
           <ChurchAlbumBlockToolbar
             onAddText={addTextBlock}
             onAddImage={addImageBlock}
-            onAddVideo={addVideoBlock} // 🚀 추가
+            onAddVideo={addVideoBlock}
             $hasThumbnail={blocks.some((b) => b.type === 'image' && b.isThumbnail)}
           />
         </EditorSection>
 
         <PreviewSection>
           {title && <PreviewTitle>{title}</PreviewTitle>}
-          {blocks.map((block) =>{
-            if (block.type === 'image') return (
-              <PreviewImageCard key={block.id}>
-                <img
-                  src={block.previewUrl}
-                  alt=""
+          {blocks.map((block) => {
+            if (block.type === 'image')
+              return (
+                <PreviewImageCard key={block.id}>
+                  <img
+                    src={block.previewUrl}
+                    alt=""
+                  />
+                  <ThumbnailButton
+                    $active={block.isThumbnail}
+                    onClick={() => setThumbnail(block.id)}
+                  >
+                    썸네일
+                  </ThumbnailButton>
+                </PreviewImageCard>
+              );
+            if (block.type === 'text')
+              return (
+                <HtmlContent
+                  key={block.id}
+                  dangerouslySetInnerHTML={{ __html: block.content }}
                 />
-                <ThumbnailButton
-                  $active={block.isThumbnail}
-                  onClick={() => setThumbnail(block.id)}
-                >
-                  썸네일
-                </ThumbnailButton>
-              </PreviewImageCard>
-            );
-            if (block.type === 'text') return (
-              <HtmlContent key={block.id} dangerouslySetInnerHTML={{ __html: block.content }} />
-            );
-          // 🚀 영상 미리보기 추가
-            if (block.type === 'video') return (
-              <VideoPreviewWrapper key={block.id}>
-                <iframe
-                  src={block.url}
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </VideoPreviewWrapper>
-            );
+              );
+            if (block.type === 'video')
+              return (
+                <VideoPreviewWrapper key={block.id}>
+                  <iframe
+                    title="유튜브 동영상 미리보기" // 👈 title 속성 추가
+                    src={block.url}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </VideoPreviewWrapper>
+              );
             return null;
           })}
         </PreviewSection>
@@ -440,26 +425,27 @@ export default function EditChurchAlbumBoard() {
   );
 }
 
-// 스타일 정의 (Create와 동일하게 유지)
+/* =============================
+   Styled Components
+============================== */
 const Container = styled.div`
   max-width: 100vw;
   margin: 0 auto;
   padding: 32px 24px 64px;
 `;
 
-/* --- 로딩 오버레이 스타일 --- */
 const LoadingOverlay = styled.div`
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.5); // 화면 블럭 처리 (반투명 검정)
+  background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  z-index: 9999; // 최상단에 위치
+  z-index: 9999;
   color: white;
   gap: 20px;
 `;
@@ -490,12 +476,14 @@ const TwoColumnLayout = styled.div`
   grid-template-columns: 1.1fr 1fr;
   gap: 40px;
 `;
+
 const HeaderArea = styled.div`
   margin-bottom: 24px;
   h2 {
     margin-bottom: 4px;
   }
 `;
+
 const AuthorBox = styled.div`
   display: flex;
   gap: 8px;
@@ -505,6 +493,7 @@ const AuthorBox = styled.div`
     color: #222;
   }
 `;
+
 const EditorSection = styled.div`
   display: flex;
   flex-direction: column;
@@ -519,10 +508,12 @@ const PreviewSection = styled.div`
   flex-direction: column;
   gap: 20px;
 `;
+
 const PreviewTitle = styled.h3`
   font-size: 20px;
   font-weight: 700;
 `;
+
 const PreviewImageCard = styled.div`
   position: relative;
   img {
@@ -530,6 +521,7 @@ const PreviewImageCard = styled.div`
     border-radius: 8px;
   }
 `;
+
 const ThumbnailButton = styled.button<{ $active?: boolean }>`
   position: absolute;
   top: 8px;
@@ -542,11 +534,10 @@ const ThumbnailButton = styled.button<{ $active?: boolean }>`
   cursor: pointer;
   font-size: 16px;
 `;
+
 const HtmlContent = styled.div`
   font-size: 14px;
   line-height: 1.6;
-
-  // 1. 컨테이너 밖으로 나가는 것 방지
   width: 100%;
   overflow-wrap: break-word;
 
@@ -554,7 +545,6 @@ const HtmlContent = styled.div`
     width: 100%;
     border-collapse: collapse;
     margin: 12px 0;
-    /* ✅ 핵심: 표의 너비를 고정하고 셀 너비를 균등하게 배분하거나 지정된 대로 유지함 */
     table-layout: fixed;
   }
 
@@ -563,7 +553,6 @@ const HtmlContent = styled.div`
     border: 1px solid #e5e7eb;
     padding: 10px;
     white-space: pre-wrap;
-    /* ✅ 핵심: 긴 영문/숫자도 강제로 줄바꿈되도록 설정 */
     word-break: break-all;
     overflow: hidden;
   }
@@ -574,6 +563,7 @@ const HtmlContent = styled.div`
     word-break: break-all;
   }
 `;
+
 const SubmitButton = styled.button`
   margin-top: 40px;
   width: 100%;
@@ -589,16 +579,19 @@ const SubmitButton = styled.button`
   }
 `;
 
-// 🚀 영상 미리보기 스타일
 const VideoPreviewWrapper = styled.div`
   position: relative;
   width: 100%;
-  padding-bottom: 56.25%; // 16:9 비율
+  padding-bottom: 56.25%;
   height: 0;
   border-radius: 8px;
   overflow: hidden;
+
   iframe {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
   }
 `;

@@ -101,22 +101,22 @@ export default function CreateChurchBulletinBoard() {
       S3 & PDF 로직
   ============================== */
   const getSafeFileData = (file: File) => {
-  // 공백을 하이픈으로 치환
-  const safeName = file.name.replace(/\s+/g, '-');
+    // 공백을 하이픈으로 치환
+    const safeName = file.name.replace(/\s+/g, '-');
 
-  /**
-   * S3 및 URL에서 문제를 일으키는 특수문자들:
-   * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
-   * # % [ ] { }        (URL 예약 및 특수 기호)
-   * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
-   */
-  const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
+    /**
+     * S3 및 URL에서 문제를 일으키는 특수문자들:
+     * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
+     * # % [ ] { }        (URL 예약 및 특수 기호)
+     * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
+     */
+    const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
 
-  if (forbiddenChars.test(safeName)) {
-      return { 
-        safeName, 
-        isValid: false, 
-        message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.` 
+    if (forbiddenChars.test(safeName)) {
+      return {
+        safeName,
+        isValid: false,
+        message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.`,
       };
     }
 
@@ -129,7 +129,10 @@ export default function CreateChurchBulletinBoard() {
     formData.append('file', file, encodeURIComponent(safeName));
     formData.append('boardType', BoardType.CHURCH_BULLETIN);
 
-    const response = await fetch('http://localhost:4000/uploads/file', {
+    // 환경변수가 등록되어 있으면 사용하고, 없을 경우 홈서버 도메인으로 요청
+    const API_BASE_URL = process.env.REACT_APP_API_URL;
+
+    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
     });
@@ -409,7 +412,7 @@ export default function CreateChurchBulletinBoard() {
       </TwoColumnLayout>{' '}
       {/* 🚀 닫는 태그 추가됨 */}
       <SubmitButton
-        type='button'
+        type="button"
         onClick={onSubmit}
         disabled={loading || uploading}
       >

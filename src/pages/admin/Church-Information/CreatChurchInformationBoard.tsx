@@ -4,14 +4,13 @@ import { useMutation } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuid } from 'uuid';
 import { arrayMove } from '@dnd-kit/sortable';
-import { BoardBlock, BoardType} from '../../../types/types';
+import { API_BASE_URL, BoardBlock, BoardType } from '../../../types/types';
 import { useMe } from '../../../hooks/useMe';
 import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBlockEditor';
 import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_CHURCH_INFORMATION_BOARD_MUTATION } from '../../../types/grapql_call';
 import ChurchInformationBlockToolbar from '../../../components/AdminComponents/ChurchInformationBlockToolbar';
-
 
 export default function CreateChurchInformationBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_INFO); // 훅 호출만으로 적용
@@ -30,7 +29,7 @@ export default function CreateChurchInformationBoard() {
     // shorts/ 경로를 인식할 수 있도록 정규식 업데이트
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
     const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
+    return match && match[2].length === 11 ? match[2] : null;
   };
 
   // 🚀 누락되었던 이미지 교체 함수 정의
@@ -49,44 +48,44 @@ export default function CreateChurchInformationBoard() {
     );
   };
 
-const getSafeFileData = (file: File) => {
-  // 공백을 하이픈으로 치환
-  const safeName = file.name.replace(/\s+/g, '-');
+  const getSafeFileData = (file: File) => {
+    // 공백을 하이픈으로 치환
+    const safeName = file.name.replace(/\s+/g, '-');
 
-  /**
-   * S3 및 URL에서 문제를 일으키는 특수문자들:
-   * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
-   * # % [ ] { }        (URL 예약 및 특수 기호)
-   * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
-   */
-  const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
+    /**
+     * S3 및 URL에서 문제를 일으키는 특수문자들:
+     * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
+     * # % [ ] { }        (URL 예약 및 특수 기호)
+     * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
+     */
+    const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
 
-  if (forbiddenChars.test(safeName)) {
-    return { 
-      safeName, 
-      isValid: false, 
-      message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.` 
-    };
-  }
+    if (forbiddenChars.test(safeName)) {
+      return {
+        safeName,
+        isValid: false,
+        message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.`,
+      };
+    }
 
-  return { safeName, isValid: true };
-};
+    return { safeName, isValid: true };
+  };
 
   // 🚀 파일명 중복 체크 함수 (API를 통해 S3에 해당 경로/파일명이 있는지 확인)
   const checkFileExists = async (fileName: string): Promise<boolean> => {
     try {
       const response = await fetch(
-        `http://localhost:4000/uploads/check-exists?fileName=${encodeURIComponent(
-          fileName,
-        )}&boardType=${BoardType.CHURCH_INFORMATION}`,
+        `${API_BASE_URL}/uploads/check-exists?fileName=${encodeURIComponent(fileName)}&boardType=${
+          BoardType.CHURCH_INFORMATION
+        }`,
       );
       const data = await response.json();
-      return data.exists; // true면 중복
+      return !!data.exists;
     } catch (e) {
+      console.error('파일 중복 확인 중 오류:', e);
       return false;
     }
   };
-
   const uploadFileToS3 = async (file: File): Promise<string> => {
     const { safeName } = getSafeFileData(file);
     const formData = new FormData();
@@ -140,7 +139,12 @@ const getSafeFileData = (file: File) => {
 
     setBlocks((prev) => [
       ...prev,
-      { id: uuid(), type: 'video', url: `https://www.youtube.com/embed/${videoId}`, selected: false }
+      {
+        id: uuid(),
+        type: 'video',
+        url: `https://www.youtube.com/embed/${videoId}`,
+        selected: false,
+      },
     ]);
   };
 
@@ -150,15 +154,15 @@ const getSafeFileData = (file: File) => {
         if (block.id === blockId && block.type === 'video') {
           // 1. 입력된 주소에서 유튜브 ID를 추출합니다.
           const videoId = getYoutubeId(url);
-          
-          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고, 
+
+          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고,
           // 아직 타이핑 중이거나 잘못된 주소라면 입력한 url 그대로 둡니다.
           const nextUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
-          
+
           return { ...block, url: nextUrl };
         }
         return block;
-      })
+      }),
     );
   };
 
@@ -321,33 +325,42 @@ const getSafeFileData = (file: File) => {
         <PreviewSection>
           {isPinned && <NoticeBadge>공지사항</NoticeBadge>}
           <PreviewTitle>{title || '제목 없음'}</PreviewTitle>
-          {blocks.map((block) =>{
-            if (block.type === 'image') return (
-              <PreviewImageCard key={block.id}>
-                <img src={block.previewUrl} alt="preview" />
-              </PreviewImageCard>
-            );
-            if (block.type === 'text') return (
-              <HtmlContent key={block.id} dangerouslySetInnerHTML={{ __html: block.content }} />
-            );
-            // 🚀 영상 미리보기 추가
-            if (block.type === 'video') return (
-              <VideoPreviewWrapper key={block.id}>
-                <iframe
-                  src={block.url}
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+          {blocks.map((block) => {
+            if (block.type === 'image')
+              return (
+                <PreviewImageCard key={block.id}>
+                  <img
+                    src={block.previewUrl}
+                    alt="preview"
+                  />
+                </PreviewImageCard>
+              );
+            if (block.type === 'text')
+              return (
+                <HtmlContent
+                  key={block.id}
+                  dangerouslySetInnerHTML={{ __html: block.content }}
                 />
-              </VideoPreviewWrapper>
-            );
+              );
+            // 🚀 영상 미리보기 추가
+            if (block.type === 'video')
+              return (
+                <VideoPreviewWrapper key={block.id}>
+                  <iframe
+                    src={block.url}
+                    frameBorder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </VideoPreviewWrapper>
+              );
             return null;
-            })}
+          })}
         </PreviewSection>
       </TwoColumnLayout>
 
       <SubmitButton
-        type='button'
+        type="button"
         onClick={onSubmit}
         disabled={loading || uploading}
       >
@@ -563,6 +576,9 @@ const VideoPreviewWrapper = styled.div`
   overflow: hidden;
   iframe {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
   }
 `;

@@ -37,7 +37,7 @@ function ChurchAlbumBoard() {
   const itemsPerPage = 12;
 
   // --- 2. 쿼리에 검색 변수 추가 ---
-  const { data, loading, error, refetch } = useQuery<IGetChurchAlbumBoardData>(
+  const { data, loading, refetch } = useQuery<IGetChurchAlbumBoardData>(
     FIND_ALL_CHURCH_ALBUM_BOARD_QUERY,
     {
       variables: {

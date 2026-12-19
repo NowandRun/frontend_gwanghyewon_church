@@ -4,14 +4,13 @@ import { useMutation } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuid } from 'uuid';
 import { arrayMove } from '@dnd-kit/sortable';
-import { BoardBlock, BoardType } from '../../../types/types';
+import { API_BASE_URL, BoardBlock, BoardType } from '../../../types/types';
 import { useMe } from '../../../hooks/useMe';
 import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBlockEditor';
 import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_CHURCH_ALBUM_BOARD_MUTATION } from '../../../types/grapql_call';
 import ChurchAlbumBlockToolbar from '../../../components/AdminComponents/ChurchAlbumBlockToolbar';
-
 
 export default function CreateChurchAlbumBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_ALBUM); // 훅 호출만으로 적용
@@ -22,13 +21,13 @@ export default function CreateChurchAlbumBoard() {
 
   const [blocks, setBlocks] = useState<BoardBlock[]>([]);
   const [uploading, setUploading] = useState(false);
-
-// 🚀 유튜브 ID 추출 유틸 (Shorts 포함 모든 주소 대응)
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  // 🚀 유튜브 ID 추출 유틸 (Shorts 포함 모든 주소 대응)
   const getYoutubeId = (url: string) => {
     // shorts/ 경로를 인식할 수 있도록 정규식 업데이트
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
     const match = url.match(regExp);
-    return (match && match[2].length === 11) ? match[2] : null;
+    return match && match[2].length === 11 ? match[2] : null;
   };
 
   // 1. 가공 및 검증 함수 업데이트
@@ -60,8 +59,24 @@ export default function CreateChurchAlbumBoard() {
     return { safeName, isValid: true };
   };
 
-  // 2. S3 업로드 함수 수정 (이름 전달 방식 변경)
-  const uploadFileToS3 = async (file: File): Promise<string> => {
+  // 🚀 파일명 중복 체크 함수 (API를 통해 S3에 해당 경로/파일명이 있는지 확인)
+  const checkFileExists = async (fileName: string): Promise<boolean> => {
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/uploads/check-exists?fileName=${encodeURIComponent(fileName)}&boardType=${
+          BoardType.CHURCH_ALBUM
+        }`,
+      );
+      const data = await response.json();
+      return !!data.exists;
+    } catch (e) {
+      console.error('파일 중복 확인 중 오류:', e);
+      return false;
+    }
+  };
+
+  // 1. 함수 이름 변경: uploadFileToS3 -> uploadFileToHomeServer
+  const uploadFileToHomeServer = async (file: File): Promise<string> => {
     const { safeName, isValid, message } = getSafeFileData(file);
 
     if (!isValid) {
@@ -73,15 +88,16 @@ export default function CreateChurchAlbumBoard() {
     formData.append('file', file, encodedName);
     formData.append('boardType', BoardType.CHURCH_ALBUM);
 
-    const response = await fetch('http://localhost:4000/uploads/file', {
+    // 환경변수가 등록되어 있으면 사용하고, 없을 경우 홈서버 도메인으로 요청
+    const API_BASE_URL = process.env.REACT_APP_API_URL;
+
+    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
     });
 
-    // 🚀 [수정] 서버에서 보낸 구체적인 에러 메시지 처리
     if (!response.ok) {
       const errorData = await response.json();
-      // NestJS의 경우 보통 errorData.message에 에러 내용이 담깁니다.
       throw new Error(errorData.message || '파일 업로드에 실패했습니다.');
     }
 
@@ -137,7 +153,12 @@ export default function CreateChurchAlbumBoard() {
 
     setBlocks((prev) => [
       ...prev,
-      { id: uuid(), type: 'video', url: `https://www.youtube.com/embed/${videoId}`, selected: false }
+      {
+        id: uuid(),
+        type: 'video',
+        url: `https://www.youtube.com/embed/${videoId}`,
+        selected: false,
+      },
     ]);
   };
 
@@ -147,15 +168,15 @@ export default function CreateChurchAlbumBoard() {
         if (block.id === blockId && block.type === 'video') {
           // 1. 입력된 주소에서 유튜브 ID를 추출합니다.
           const videoId = getYoutubeId(url);
-          
-          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고, 
+
+          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고,
           // 아직 타이핑 중이거나 잘못된 주소라면 입력한 url 그대로 둡니다.
           const nextUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
-          
+
           return { ...block, url: nextUrl };
         }
         return block;
-      })
+      }),
     );
   };
 
@@ -245,18 +266,31 @@ export default function CreateChurchAlbumBoard() {
 
     try {
       setUploading(true);
-      const finalBlocks = [];
+
+      // 1. 파일명 중복 체크 (선택 사항: 전체 파일에 대해 확인)
+      for (const file of pendingFiles) {
+        const isDuplicate = await checkFileExists(file.name);
+        if (isDuplicate) {
+          if (!window.confirm(`'${file.name}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
+            setUploading(false);
+            return;
+          }
+        }
+      }
+
+      const finalBlocks: { type: string; content?: string; url?: string }[] = [];
       let finalThumbnailUrl = '';
 
+      // async 함수 내부에서 safe하게 실행
       for (const block of blocks) {
         if (block.type === 'text') {
           finalBlocks.push({ type: 'TEXT', content: block.content });
         } else if (block.type === 'image') {
-          const url = block.file ? await uploadFileToS3(block.file) : block.previewUrl;
+          // uploadFileToHomeServer 호출
+          const url = block.file ? await uploadFileToHomeServer(block.file) : block.previewUrl;
           finalBlocks.push({ type: 'IMAGE', url });
           if (block.isThumbnail) finalThumbnailUrl = url;
         } else if (block.type === 'video') {
-          // 🚀 영상 블록 추가
           finalBlocks.push({ type: 'VIDEO', url: block.url });
         }
       }
@@ -272,19 +306,16 @@ export default function CreateChurchAlbumBoard() {
             title: title.trim(),
             blocks: finalBlocks,
             thumbnailUrl: finalThumbnailUrl,
-            // 🚀 fileUrls 필드 없음 확인
           },
         },
       });
 
-      // ✅ 핵심 수정 부분: 서버 응답 결과에 따른 분기 처리
       const { ok, error } = result.data?.createChurchAlbumBoard || {};
 
       if (ok) {
         alert('게시글이 성공적으로 처리되었습니다.');
         navigate('/admin/church-album');
       } else {
-        // 서버에서 전달한 구체적인 에러 메시지(error)를 보여줍니다.
         if (!finalThumbnailUrl) {
           alert('썸네일 이미지를 생성 또는 선택해주세요.');
           return;
@@ -293,7 +324,7 @@ export default function CreateChurchAlbumBoard() {
         }
       }
     } catch (error: any) {
-      console.error(error)
+      console.error(error);
       alert(`시스템 오류: ${error.message || '서버와 통신 중 문제가 발생했습니다.'}`);
     } finally {
       setUploading(false);
@@ -366,31 +397,40 @@ export default function CreateChurchAlbumBoard() {
 
           {/* 본문 미리보기 */}
           {blocks.map((block) => {
-            if (block.type === 'image') return (
-              <PreviewImageCard key={block.id}>
-                <img src={block.previewUrl} alt="preview" />
-                <ThumbnailButton
-                  $active={block.isThumbnail}
-                  onClick={() => setThumbnail(block.id)}
-                >
-                  썸네일
-                </ThumbnailButton>
-              </PreviewImageCard>
-            );
-            if (block.type === 'text') return (
-              <HtmlContent key={block.id} dangerouslySetInnerHTML={{ __html: block.content }} />
-            );
-            // 🚀 영상 미리보기 추가
-            if (block.type === 'video') return (
-              <VideoPreviewWrapper key={block.id}>
-                <iframe
-                  src={block.url}
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
+            if (block.type === 'image')
+              return (
+                <PreviewImageCard key={block.id}>
+                  <img
+                    src={block.previewUrl}
+                    alt="preview"
+                  />
+                  <ThumbnailButton
+                    $active={block.isThumbnail}
+                    onClick={() => setThumbnail(block.id)}
+                  >
+                    썸네일
+                  </ThumbnailButton>
+                </PreviewImageCard>
+              );
+            if (block.type === 'text')
+              return (
+                <HtmlContent
+                  key={block.id}
+                  dangerouslySetInnerHTML={{ __html: block.content }}
                 />
-              </VideoPreviewWrapper>
-            );
+              );
+            // 🚀 영상 미리보기 추가
+            if (block.type === 'video')
+              return (
+                <VideoPreviewWrapper key={block.id}>
+                  <iframe
+                    title="유튜브 동영상 미리보기"
+                    src={block.url}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </VideoPreviewWrapper>
+              );
             return null;
           })}
         </PreviewSection>
@@ -592,6 +632,9 @@ const VideoPreviewWrapper = styled.div`
   overflow: hidden;
   iframe {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
   }
 `;

@@ -9,7 +9,10 @@ import { BoardBlock, BoardType, NoVideoBoardBlock } from '../../../types/types';
 import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBlockEditor';
 import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
-import { EDIT_CHURCH_BULLETIN_BOARD, FIND_CHURCH_BULLETIN_BOARD_BY_ID_QUERY } from '../../../types/grapql_call';
+import {
+  EDIT_CHURCH_BULLETIN_BOARD,
+  FIND_CHURCH_BULLETIN_BOARD_BY_ID_QUERY,
+} from '../../../types/grapql_call';
 import { useMe } from '../../../hooks/useMe';
 import ChurchBulletinBlockToolbar from '../../../components/AdminComponents/ChurchBulletinBlockToolbar';
 
@@ -24,15 +27,15 @@ const extractFileName = (path: string) => {
   const fullFileName = path.split('/').pop() || '';
   // UUID는 보통 36자이므로, 'UUID_' 또는 'UUID-' 형식을 제외한 나머지 부분을 가져옵니다.
   // 서버에서 UUID와 파일명을 어떻게 연결했느냐에 따라 아래 정규식을 조정하세요.
-  
+
   // 방법 A: 첫 번째 '_' 이후의 문자열을 모두 가져옴 (가장 흔한 방식)
   if (fullFileName.includes('_')) {
     return fullFileName.substring(fullFileName.indexOf('_') + 1);
   }
-  
+
   // 방법 B: UUID 표준 형식(8-4-4-4-12)인 36자 + 구분자 1자 = 37자 이후를 자름
   // return fullFileName.length > 37 ? fullFileName.substring(37) : fullFileName;
-  
+
   return fullFileName;
 };
 
@@ -64,28 +67,28 @@ export default function EditChurchBulletinBoard() {
   /* =============================
       헬퍼 함수 (S3 & PDF)
   ============================== */
-const getSafeFileData = (file: File) => {
-  // 공백을 하이픈으로 치환
-  const safeName = file.name.replace(/\s+/g, '-');
+  const getSafeFileData = (file: File) => {
+    // 공백을 하이픈으로 치환
+    const safeName = file.name.replace(/\s+/g, '-');
 
-  /**
-   * S3 및 URL에서 문제를 일으키는 특수문자들:
-   * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
-   * # % [ ] { }        (URL 예약 및 특수 기호)
-   * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
-   */
-  const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
+    /**
+     * S3 및 URL에서 문제를 일으키는 특수문자들:
+     * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
+     * # % [ ] { }        (URL 예약 및 특수 기호)
+     * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
+     */
+    const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
 
-  if (forbiddenChars.test(safeName)) {
-    return { 
-      safeName, 
-      isValid: false, 
-      message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.` 
-    };
-  }
+    if (forbiddenChars.test(safeName)) {
+      return {
+        safeName,
+        isValid: false,
+        message: `파일명에 허용되지 않는 특수문자(\\ / : * ? " < > | # % [ ] { } ! @ ' = \`)가 포함되어 있습니다.`,
+      };
+    }
 
-  return { safeName, isValid: true };
-};
+    return { safeName, isValid: true };
+  };
 
   const uploadFileToS3 = async (file: File): Promise<string> => {
     const { safeName } = getSafeFileData(file);
@@ -93,7 +96,10 @@ const getSafeFileData = (file: File) => {
     formData.append('file', file, encodeURIComponent(safeName));
     formData.append('boardType', BoardType.CHURCH_BULLETIN);
 
-    const response = await fetch('http://localhost:4000/uploads/file', {
+    // 환경변수가 등록되어 있으면 사용하고, 없을 경우 홈서버 도메인으로 요청
+    const API_BASE_URL = process.env.REACT_APP_API_URL;
+
+    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
     });
@@ -200,7 +206,9 @@ const getSafeFileData = (file: File) => {
           console.error('PDF 변환 에러:', err);
 
           // 2. 사용자에게 알림 제공
-          alert(`파일(${file.name})의 미리보기를 생성할 수 없습니다. 일반 PDF 파일로만 첨부됩니다.`);
+          alert(
+            `파일(${file.name})의 미리보기를 생성할 수 없습니다. 일반 PDF 파일로만 첨부됩니다.`,
+          );
         }
       }
       setPendingFiles((prev) => [...prev, file]);
@@ -408,7 +416,7 @@ const getSafeFileData = (file: File) => {
       </TwoColumnLayout>
 
       <SubmitButton
-        type='button'
+        type="button"
         onClick={onSubmit}
         disabled={editLoading || uploading}
       >
