@@ -1,6 +1,7 @@
 import React from 'react';
 import styled from 'styled-components';
-import { SubPageBannerImages, SubPageBannerImageKey } from '../../types/types';
+import { SubPageBannerImageKey } from '../../types/types';
+import { SubPageBannerImages } from '../../types/constants';
 
 type SubPageBannerProps = {
   subPageBannerTitle: string;
