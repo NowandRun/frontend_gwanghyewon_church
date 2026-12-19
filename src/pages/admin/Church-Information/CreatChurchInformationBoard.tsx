@@ -4,7 +4,7 @@ import { useMutation } from '@apollo/client';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuid } from 'uuid';
 import { arrayMove } from '@dnd-kit/sortable';
-import { API_BASE_URL, BoardBlock, BoardType } from '../../../types/types';
+import { BoardBlock, BoardType } from '../../../types/types';
 import { useMe } from '../../../hooks/useMe';
 import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBlockEditor';
 import EditorInput from '../../../components/AdminComponents/EditorInput';
@@ -12,8 +12,17 @@ import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_CHURCH_INFORMATION_BOARD_MUTATION } from '../../../types/grapql_call';
 import ChurchInformationBlockToolbar from '../../../components/AdminComponents/ChurchInformationBlockToolbar';
 
+// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
+type ErrorPayload = {
+  message?: string;
+  error?: string;
+  url?: string;
+};
+
 export default function CreateChurchInformationBoard() {
-  useTabConcurrency(PAGE_IDS.CHURCH_INFO); // 훅 호출만으로 적용
+  useTabConcurrency(PAGE_IDS.CHURCH_INFO);
   const navigate = useNavigate();
   const { data: meData } = useMe();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -24,15 +33,14 @@ export default function CreateChurchInformationBoard() {
   const [uploading, setUploading] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
-  // 🚀 유튜브 ID 추출 유틸 (Shorts 포함 모든 주소 대응)
+  // 유튜브 ID 추출 유틸 (Shorts 포함 모든 주소 대응)
   const getYoutubeId = (url: string) => {
-    // shorts/ 경로를 인식할 수 있도록 정규식 업데이트
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
     const match = url.match(regExp);
     return match && match[2].length === 11 ? match[2] : null;
   };
 
-  // 🚀 누락되었던 이미지 교체 함수 정의
+  // 이미지 교체 함수
   const replaceImageBlock = (blockId: string, newFile: File) => {
     setBlocks((prev) =>
       prev.map((block) => {
@@ -49,7 +57,6 @@ export default function CreateChurchInformationBoard() {
   };
 
   const getSafeFileData = (file: File) => {
-    // 공백을 하이픈으로 치환
     const safeName = file.name.replace(/\s+/g, '-');
 
     /**
@@ -68,38 +75,87 @@ export default function CreateChurchInformationBoard() {
       };
     }
 
+    if (safeName.includes('..')) {
+      return {
+        safeName,
+        isValid: false,
+        message: '파일명에 마침표를 연속(..)으로 사용할 수 없습니다.',
+      };
+    }
+
     return { safeName, isValid: true };
   };
 
-  // 🚀 파일명 중복 체크 함수 (API를 통해 S3에 해당 경로/파일명이 있는지 확인)
+  // 파일명 중복 체크 함수 (로컬/S3 듀얼 스토리지 백엔드 기준)
   const checkFileExists = async (fileName: string): Promise<boolean> => {
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/uploads/check-exists?fileName=${encodeURIComponent(fileName)}&boardType=${
-          BoardType.CHURCH_INFORMATION
-        }`,
-      );
-      const data = await response.json();
-      return !!data.exists;
-    } catch (e) {
-      console.error('파일 중복 확인 중 오류:', e);
-      return false;
-    }
-  };
-  const uploadFileToS3 = async (file: File): Promise<string> => {
-    const { safeName } = getSafeFileData(file);
-    const formData = new FormData();
-    formData.append('file', file, encodeURIComponent(safeName));
-    formData.append('boardType', BoardType.CHURCH_INFORMATION);
-
-    const response = await fetch('http://localhost:4000/uploads/file', {
-      method: 'POST',
-      body: formData,
+    const query = new URLSearchParams({
+      fileName,
+      boardType: String(BoardType.CHURCH_INFORMATION),
     });
 
-    if (!response.ok) throw new Error(`${file.name} 업로드 실패`);
-    const data = await response.json();
-    return data.url;
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let data: { exists?: boolean; message?: string } | null = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.message || `파일 중복 확인 실패 (${response.status})`);
+    }
+
+    return Boolean(data?.exists);
+  };
+
+  // 듀얼 스토리지 업로드 함수 (UPLOAD_BASE_URL 기반)
+  const uploadFileToStorage = async (
+    file: File,
+    subPath: 'images' | 'attachments' = 'attachments',
+  ): Promise<string> => {
+    const { safeName, isValid, message } = getSafeFileData(file);
+    if (!isValid) {
+      throw new Error(message || '유효하지 않은 파일명입니다.');
+    }
+
+    const formData = new FormData();
+    formData.append('file', file, safeName);
+    formData.append('originalFileName', file.name);
+    formData.append('boardType', String(BoardType.CHURCH_INFORMATION));
+    formData.append('subPath', subPath);
+
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let parsed: ErrorPayload | null = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        parsed?.message ||
+          parsed?.error ||
+          rawText ||
+          `${file.name} 업로드 실패 (${response.status})`,
+      );
+    }
+
+    if (!parsed?.url) {
+      throw new Error(`${file.name} 업로드 응답에 url이 없습니다.`);
+    }
+
+    return parsed.url;
   };
 
   const [createBoard, { loading }] = useMutation(CREATE_CHURCH_INFORMATION_BOARD_MUTATION);
@@ -109,7 +165,7 @@ export default function CreateChurchInformationBoard() {
     const newBlocks: BoardBlock[] = Array.from(files).map((file) => ({
       id: uuid(),
       type: 'image',
-      file, // 실제 파일 객체 보관
+      file,
       previewUrl: URL.createObjectURL(file),
       fileName: file.name,
       selected: false,
@@ -117,7 +173,6 @@ export default function CreateChurchInformationBoard() {
     setBlocks((prev) => [...prev, ...newBlocks]);
   };
 
-  // 🚀 첨부 파일(하단) 선택 시 즉시 업로드하지 않고 리스트에 추가만 함
   const onAddFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const files = Array.from(e.target.files);
@@ -129,7 +184,6 @@ export default function CreateChurchInformationBoard() {
     setPendingFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // 🚀 영상 블록 추가 로직
   const addVideoBlock = () => {
     const url = window.prompt('유튜브 영상 주소를 입력해주세요.');
     if (!url) return;
@@ -152,13 +206,8 @@ export default function CreateChurchInformationBoard() {
     setBlocks((prev) =>
       prev.map((block) => {
         if (block.id === blockId && block.type === 'video') {
-          // 1. 입력된 주소에서 유튜브 ID를 추출합니다.
           const videoId = getYoutubeId(url);
-
-          // 2. ID가 정상적으로 추출되면 embed 주소로 변환하고,
-          // 아직 타이핑 중이거나 잘못된 주소라면 입력한 url 그대로 둡니다.
           const nextUrl = videoId ? `https://www.youtube.com/embed/${videoId}` : url;
-
           return { ...block, url: nextUrl };
         }
         return block;
@@ -176,12 +225,22 @@ export default function CreateChurchInformationBoard() {
     try {
       setUploading(true);
 
-      // 1. 파일명 중복 체크 (선택 사항: 전체 파일에 대해 확인)
-      for (const file of pendingFiles) {
-        const isDuplicate = await checkFileExists(file.name);
+      // 1. 에디터 이미지 블록 + 하단 첨부파일 전체 중복 체크 및 파일명 검증
+      const imageFiles = blocks
+        .filter(
+          (b): b is Extract<BoardBlock, { type: 'image' }> => b.type === 'image' && Boolean(b.file),
+        )
+        .map((b) => b.file!);
+      const allFiles = [...imageFiles, ...pendingFiles];
+
+      for (const file of allFiles) {
+        const { safeName, isValid, message } = getSafeFileData(file);
+        if (!isValid) {
+          throw new Error(message || '유효하지 않은 파일명입니다.');
+        }
+        const isDuplicate = await checkFileExists(safeName);
         if (isDuplicate) {
-          if (!window.confirm(`'${file.name}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
-            setUploading(false);
+          if (!window.confirm(`'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
             return;
           }
         }
@@ -189,21 +248,21 @@ export default function CreateChurchInformationBoard() {
 
       // 2. 에디터 내 이미지 블록들 업로드
       const finalBlocks = [];
-
       for (const block of blocks) {
         if (block.type === 'text') {
           finalBlocks.push({ type: 'TEXT', content: block.content });
         } else if (block.type === 'image' && block.file) {
-          const url = await uploadFileToS3(block.file);
+          const url = await uploadFileToStorage(block.file, 'images');
           finalBlocks.push({ type: 'IMAGE', url });
         } else if (block.type === 'video') {
-          // 🚀 영상 블록 추가
           finalBlocks.push({ type: 'VIDEO', url: block.url });
         }
       }
 
       // 3. 하단 일반 첨부 파일들 일괄 업로드
-      const finalFileUrls = await Promise.all(pendingFiles.map((file) => uploadFileToS3(file)));
+      const finalFileUrls = await Promise.all(
+        pendingFiles.map((file) => uploadFileToStorage(file, 'attachments')),
+      );
 
       // 4. 게시글 생성 Mutation 실행
       const result = await createBoard({
@@ -212,17 +271,22 @@ export default function CreateChurchInformationBoard() {
             title: title.trim(),
             isPinned,
             blocks: finalBlocks,
-            fileUrls: finalFileUrls, // 업로드 완료된 S3 URL들
+            fileUrls: finalFileUrls,
           },
         },
       });
 
-      if (result.data?.createChurchInformationBoard.ok) {
+      if (result.data?.createChurchInformationBoard?.ok) {
         alert('등록되었습니다.');
         navigate('/admin/church-info');
+      } else {
+        alert(
+          `등록 실패: ${result.data?.createChurchInformationBoard?.error || '알 수 없는 에러'}`,
+        );
       }
-    } catch (error: any) {
-      alert(error.message);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      alert(message);
     } finally {
       setUploading(false);
     }
@@ -230,7 +294,6 @@ export default function CreateChurchInformationBoard() {
 
   return (
     <Container>
-      {/* 🚀 로딩 오버레이 추가: 저장/업로드 중일 때 화면 차단 */}
       {(uploading || loading) && (
         <LoadingOverlay>
           <Spinner />
@@ -263,14 +326,14 @@ export default function CreateChurchInformationBoard() {
             placeholder="제목을 입력하세요"
             ref={titleRef}
             value={title}
-            onChange={(e: any) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
           />
 
           <BoadBlockEditor
             blocks={blocks}
             onReplaceImage={(id, input) => {
               const files = input instanceof File ? [input] : Array.from(input);
-              if (files[0]) replaceImageBlock(id, files[0]); // 이제 정상 작동함
+              if (files[0]) replaceImageBlock(id, files[0]);
             }}
             onRemoveBlock={(id) => setBlocks((prev) => prev.filter((b) => b.id !== id))}
             onChangeText={(id, txt) =>
@@ -307,7 +370,12 @@ export default function CreateChurchInformationBoard() {
               {pendingFiles.map((file, i) => (
                 <FileItem key={i}>
                   <span>{file.name} (대기 중)</span>
-                  <button onClick={() => removePendingFile(i)}>삭제</button>
+                  <button
+                    type="button"
+                    onClick={() => removePendingFile(i)}
+                  >
+                    삭제
+                  </button>
                 </FileItem>
               ))}
             </FileList>
@@ -318,14 +386,14 @@ export default function CreateChurchInformationBoard() {
               setBlocks([...blocks, { id: uuid(), type: 'text', content: '', selected: false }])
             }
             onAddImage={addImageBlock}
-            onAddVideo={addVideoBlock} // 🚀 추가
+            onAddVideo={addVideoBlock}
           />
         </EditorSection>
 
         <PreviewSection>
           {isPinned && <NoticeBadge>공지사항</NoticeBadge>}
           <PreviewTitle>{title || '제목 없음'}</PreviewTitle>
-          {blocks.map((block) => {
+          {blocks.map((block, index) => {
             if (block.type === 'image')
               return (
                 <PreviewImageCard key={block.id}>
@@ -342,13 +410,12 @@ export default function CreateChurchInformationBoard() {
                   dangerouslySetInnerHTML={{ __html: block.content }}
                 />
               );
-            // 🚀 영상 미리보기 추가
             if (block.type === 'video')
               return (
                 <VideoPreviewWrapper key={block.id}>
                   <iframe
                     src={block.url}
-                    frameBorder="0"
+                    title={`${title || '게시글'} 첨부 영상 ${index + 1} (${block.id})`}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                   />

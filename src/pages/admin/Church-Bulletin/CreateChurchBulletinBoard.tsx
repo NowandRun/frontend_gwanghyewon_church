@@ -12,15 +12,22 @@ import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_CHURCH_BULLETIN_BOARD_MUTATION } from '../../../types/grapql_call';
 import ChurchBulletinBlockToolbar from '../../../components/AdminComponents/ChurchBulletinBlockToolbar';
 
-// (중요) legacy 빌드 혹은 표준 빌드에 따라 경로가 다를 수 있습니다.
-// 대부분의 환경에서 아래 경로로 해결됩니다.
+// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
+type ErrorPayload = {
+  message?: string;
+  error?: string;
+  url?: string;
+};
+
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
   import.meta.url,
 ).toString();
 
 export default function CreateChurchBulletinBoard() {
-  useTabConcurrency(PAGE_IDS.CHURCH_BULLETIN); // 훅 호출만으로 적용
+  useTabConcurrency(PAGE_IDS.CHURCH_BULLETIN);
   const navigate = useNavigate();
   const { data: meData, loading: meLoading } = useMe();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -86,7 +93,7 @@ export default function CreateChurchBulletinBoard() {
       isThumbnail: blocks.length === 0,
       selected: false,
     };
-    setBlocks((prev) => [...prev, newBlock]);
+    setBlocks((prev) => [...prev, newBlock as NoVideoBoardBlock]);
   };
 
   const setThumbnail = (id: string) => {
@@ -98,18 +105,10 @@ export default function CreateChurchBulletinBoard() {
   };
 
   /* =============================
-      S3 & PDF 로직
+      스토리지 & PDF 로직
   ============================== */
   const getSafeFileData = (file: File) => {
-    // 공백을 하이픈으로 치환
     const safeName = file.name.replace(/\s+/g, '-');
-
-    /**
-     * S3 및 URL에서 문제를 일으키는 특수문자들:
-     * \ / : * ? " < > |  (OS 파일 시스템 제한 문자)
-     * # % [ ] { }        (URL 예약 및 특수 기호)
-     * ! ` ' @ =          (S3에서 권장하지 않는 특수 문자)
-     */
     const forbiddenChars = /[\\/:*?"<>|#%[\]{}!@'=`]/;
 
     if (forbiddenChars.test(safeName)) {
@@ -120,37 +119,95 @@ export default function CreateChurchBulletinBoard() {
       };
     }
 
+    if (safeName.includes('..')) {
+      return {
+        safeName,
+        isValid: false,
+        message: '파일명에 마침표를 연속(..)으로 사용할 수 없습니다.',
+      };
+    }
+
     return { safeName, isValid: true };
   };
 
-  const uploadFileToS3 = async (file: File): Promise<string> => {
-    const { safeName } = getSafeFileData(file);
-    const formData = new FormData();
-    formData.append('file', file, encodeURIComponent(safeName));
-    formData.append('boardType', BoardType.CHURCH_BULLETIN);
-
-    // 환경변수가 등록되어 있으면 사용하고, 없을 경우 홈서버 도메인으로 요청
-    const API_BASE_URL = process.env.REACT_APP_API_URL;
-
-    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
-      method: 'POST',
-      body: formData,
+  const checkFileExists = async (fileName: string): Promise<boolean> => {
+    const query = new URLSearchParams({
+      fileName,
+      boardType: String(BoardType.CHURCH_BULLETIN),
     });
 
-    if (!response.ok) throw new Error('업로드 실패');
-    const data = await response.json();
-    return data.url;
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let data: { exists?: boolean; message?: string } | null = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.message || `파일 중복 확인 실패 (${response.status})`);
+    }
+
+    return Boolean(data?.exists);
+  };
+
+  const uploadFileToStorage = async (
+    file: File,
+    subPath: 'pdfs' | 'thumbnails' | 'images' = 'pdfs',
+  ): Promise<string> => {
+    const { safeName, isValid, message } = getSafeFileData(file);
+    if (!isValid) {
+      throw new Error(message || '유효하지 않은 파일명입니다.');
+    }
+
+    const formData = new FormData();
+    formData.append('file', file, safeName);
+    formData.append('originalFileName', file.name);
+    formData.append('boardType', String(BoardType.CHURCH_BULLETIN));
+    formData.append('subPath', subPath);
+
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let parsed: ErrorPayload | null = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        parsed?.message ||
+          parsed?.error ||
+          rawText ||
+          `${file.name} 업로드 실패 (${response.status})`,
+      );
+    }
+
+    if (!parsed?.url) {
+      throw new Error(`${file.name} 업로드 응답에 url이 없습니다.`);
+    }
+
+    return parsed.url;
   };
 
   const onAddFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
     const filesArray = Array.from(e.target.files);
 
-    // 1. PDF가 아닌 파일이 있는지 검사
     const hasNonPdf = filesArray.some((file) => file.type !== 'application/pdf');
     if (hasNonPdf) {
       alert('PDF 파일만 업로드 가능합니다.');
-      e.target.value = ''; // input 초기화
+      e.target.value = '';
       return;
     }
 
@@ -160,30 +217,28 @@ export default function CreateChurchBulletinBoard() {
       const { isValid, message } = getSafeFileData(file);
       if (!isValid) {
         alert(message);
-        continue; // 유효하지 않은 파일명은 건너뜀
+        continue;
       }
 
-      // PDF 썸네일 생성 및 블록 추가
       try {
         const thumbFile = await generatePdfThumbnail(file);
         const newBlock: BoardBlock = {
-          id: `pdf-${Date.now()}-${Math.random()}`, // ID 중복 방지용 랜덤값 추가
+          id: `pdf-${Date.now()}-${Math.random()}`,
           type: 'image',
           file: thumbFile,
           previewUrl: URL.createObjectURL(thumbFile),
           fileName: `${file.name}_thumb.jpg`,
-          isThumbnail: blocks.length === 0, // 첫 번째 파일이면 썸네일로 자동 지정
+          isThumbnail: blocks.length === 0,
           selected: false,
         };
-        setBlocks((prev) => [...prev, newBlock]);
-        validPdfs.push(file); // 검증 완료된 원본 PDF만 배열에 추가
+        setBlocks((prev) => [...prev, newBlock as NoVideoBoardBlock]);
+        validPdfs.push(file);
       } catch (err) {
         console.error(err);
         alert(`${file.name}의 썸네일을 생성하지 못했습니다.`);
       }
     }
 
-    // 검증된 PDF 파일들만 상태에 추가
     setPendingFiles((prev) => [...prev, ...validPdfs]);
     e.target.value = '';
   };
@@ -191,17 +246,14 @@ export default function CreateChurchBulletinBoard() {
   const generatePdfThumbnail = async (file: File): Promise<File> => {
     try {
       const arrayBuffer = await file.arrayBuffer();
-      // 워커가 로드되지 않았을 경우를 대비해 여기서 다시 한번 확인하거나
-      // 로드 옵션을 추가할 수 있습니다.
       const loadingTask = pdfjsLib.getDocument({
         data: arrayBuffer,
-        // 폰트가 깨질 경우를 대비한 옵션
         disableFontFace: true,
       });
 
       const pdf = await loadingTask.promise;
       const page = await pdf.getPage(1);
-      const viewport = page.getViewport({ scale: 1.0 }); // 1.5에서 1.0으로 조정 (속도 개선)
+      const viewport = page.getViewport({ scale: 1.0 });
       const canvas = document.createElement('canvas');
       const context = canvas.getContext('2d')!;
 
@@ -210,8 +262,8 @@ export default function CreateChurchBulletinBoard() {
 
       await page.render({
         canvasContext: context,
-        viewport: viewport,
-        canvas: canvas, // 명시적 전달
+        viewport,
+        canvas,
       }).promise;
 
       return new Promise((resolve, reject) => {
@@ -237,13 +289,11 @@ export default function CreateChurchBulletinBoard() {
 
   const onSubmit = async (e?: React.MouseEvent) => {
     if (e) e.preventDefault();
-    // 1. 유효성 검사 강화
     if (meLoading) return;
     if (!title.trim()) {
       alert('제목을 입력해주세요.');
       return;
     }
-    // PDF 썸네일이 생성되어 blocks에 들어갔다면 blocks.length는 0이 아니어야 합니다.
     if (blocks.length === 0) {
       alert('내용(이미지 또는 텍스트)을 추가해주세요.');
       return;
@@ -252,22 +302,41 @@ export default function CreateChurchBulletinBoard() {
     try {
       setUploading(true);
 
-      // 2. 원본 파일들(PDF 포함) S3 업로드
-      // pendingFiles에 담긴 파일들을 먼저 업로드하여 URL 리스트를 만듭니다.
-      const uploadedFileUrls = await Promise.all(pendingFiles.map((file) => uploadFileToS3(file)));
+      const blockFiles = blocks
+        .filter(
+          (b): b is Extract<NoVideoBoardBlock, { type: 'image' }> =>
+            b.type === 'image' && b.file instanceof File,
+        )
+        .map((b) => b.file!);
+      const filesToCheck = [...pendingFiles, ...blockFiles];
+
+      for (const file of filesToCheck) {
+        const { safeName, isValid, message } = getSafeFileData(file);
+        if (!isValid) {
+          throw new Error(message || '유효하지 않은 파일명입니다.');
+        }
+        const isDuplicate = await checkFileExists(safeName);
+        if (isDuplicate) {
+          if (!window.confirm(`'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
+            return;
+          }
+        }
+      }
+
+      const uploadedFileUrls = await Promise.all(
+        pendingFiles.map((file) => uploadFileToStorage(file, 'pdfs')),
+      );
 
       let finalThumbnailUrl = '';
       const finalBlocks = [];
 
-      // 3. 에디터 블록 처리
       for (const block of blocks) {
         if (block.type === 'image') {
           let url = '';
-          // 썸네일용으로 생성된 blob File 객체가 있다면 업로드
           if (block.file instanceof File) {
-            url = await uploadFileToS3(block.file);
+            const subPath = block.id.startsWith('pdf-') ? 'thumbnails' : 'images';
+            url = await uploadFileToStorage(block.file, subPath);
           } else {
-            // 이미 업로드된 URL이거나 previewUrl인 경우 (보통은 위에서 처리됨)
             url = block.previewUrl;
           }
 
@@ -281,7 +350,6 @@ export default function CreateChurchBulletinBoard() {
         }
       }
 
-      // 4. 뮤테이션 실행
       const { data: resultData } = await createBoard({
         variables: {
           input: {
@@ -298,14 +366,14 @@ export default function CreateChurchBulletinBoard() {
 
       if (ok) {
         alert('저장되었습니다.');
-        // 성공 시 페이지 이동
         navigate('/admin/church-bulletin');
       } else {
         alert(error || '서버 저장 중 오류가 발생했습니다.');
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
       console.error('제출 에러 상세:', error);
-      alert(`제출 중 에러 발생: ${error.message}`);
+      alert(`제출 중 에러 발생: ${message}`);
     } finally {
       setUploading(false);
     }
@@ -322,7 +390,6 @@ export default function CreateChurchBulletinBoard() {
       )}
       <h2>게시글 작성</h2>
       <TwoColumnLayout>
-        {/* 작성 영역 */}
         <EditorSection>
           {meData?.me && (
             <AuthorBox>
@@ -363,6 +430,7 @@ export default function CreateChurchBulletinBoard() {
                 <FileItem key={i}>
                   <span>{file.name}</span>
                   <button
+                    type="button"
                     onClick={() => setPendingFiles((prev) => prev.filter((_, idx) => idx !== i))}
                   >
                     삭제
@@ -376,9 +444,8 @@ export default function CreateChurchBulletinBoard() {
             onAddImage={addImageBlock}
             $hasThumbnail={blocks.some((b) => b.type === 'image' && b.isThumbnail)}
           />
-        </EditorSection>{' '}
-        {/* 🚀 닫는 태그 추가됨 */}
-        {/* 미리보기 영역 */}
+        </EditorSection>
+
         <PreviewSection>
           {meData?.me && (
             <PreviewAuthor>
@@ -395,6 +462,7 @@ export default function CreateChurchBulletinBoard() {
                   alt={block.fileName}
                 />
                 <ThumbnailButton
+                  type="button"
                   $active={block.isThumbnail}
                   onClick={() => setThumbnail(block.id)}
                 >
@@ -409,8 +477,8 @@ export default function CreateChurchBulletinBoard() {
             ),
           )}
         </PreviewSection>
-      </TwoColumnLayout>{' '}
-      {/* 🚀 닫는 태그 추가됨 */}
+      </TwoColumnLayout>
+
       <SubmitButton
         type="button"
         onClick={onSubmit}
@@ -422,9 +490,6 @@ export default function CreateChurchBulletinBoard() {
   );
 }
 
-/* =============================
-    Styled Components (컴포넌트 밖)
-============================== */
 const Container = styled.div`
   max-width: 100vw;
   margin: 0 auto;
@@ -435,24 +500,21 @@ const Container = styled.div`
     margin-bottom: 32px;
   }
 `;
-
-/* --- 로딩 오버레이 스타일 --- */
 const LoadingOverlay = styled.div`
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.5); // 화면 블럭 처리 (반투명 검정)
+  background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  z-index: 9999; // 최상단에 위치
+  z-index: 9999;
   color: white;
   gap: 20px;
 `;
-
 const Spinner = styled.div`
   width: 50px;
   height: 50px;
@@ -467,13 +529,11 @@ const Spinner = styled.div`
     }
   }
 `;
-
 const LoadingText = styled.p`
   font-size: 18px;
   font-weight: 600;
   margin: 0;
 `;
-
 const TwoColumnLayout = styled.div`
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -482,13 +542,11 @@ const TwoColumnLayout = styled.div`
     grid-template-columns: 1fr;
   }
 `;
-
 const EditorSection = styled.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
 `;
-
 const AttachmentSection = styled.div`
   margin-top: 20px;
   padding: 15px;
@@ -500,14 +558,12 @@ const AttachmentSection = styled.div`
     font-weight: 600;
   }
 `;
-
 const FileList = styled.div`
   margin-top: 10px;
   display: flex;
   flex-direction: column;
   gap: 5px;
 `;
-
 const FileItem = styled.div`
   display: flex;
   justify-content: space-between;
@@ -522,7 +578,6 @@ const FileItem = styled.div`
     cursor: pointer;
   }
 `;
-
 const PreviewSection = styled.div`
   background: #f9fafb;
   border-radius: 12px;
@@ -532,7 +587,6 @@ const PreviewSection = styled.div`
   flex-direction: column;
   gap: 20px;
 `;
-
 const AuthorBox = styled.div`
   display: flex;
   gap: 8px;
@@ -575,7 +629,6 @@ const ThumbnailButton = styled.button<{ $active?: boolean }>`
   border: none;
   cursor: pointer;
 `;
-
 const HtmlContent = styled.div`
   font-size: 14px;
   line-height: 1.6;
@@ -601,7 +654,6 @@ const HtmlContent = styled.div`
     word-break: break-all;
   }
 `;
-
 const SubmitButton = styled.button`
   margin-top: 40px;
   width: 100%;

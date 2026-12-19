@@ -7,6 +7,8 @@ import {
   FIND_ALL_CHURCH_ALBUM_BOARD_QUERY,
 } from '../../../types/grapql_call';
 
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
 interface IChurchAlbumBoard {
   id: number;
   title: string;
@@ -25,18 +27,25 @@ interface IGetChurchAlbumBoardData {
   };
 }
 
+function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:')) {
+    return url;
+  }
+  const normalizedPath = url.startsWith('/') ? url : `/${url}`;
+  return UPLOAD_BASE_URL ? `${UPLOAD_BASE_URL}${normalizedPath}` : normalizedPath;
+}
+
 function ChurchAlbumBoard() {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
-  // --- 1. 검색 관련 상태 추가 ---
-  const [searchInput, setSearchInput] = useState(''); // 입력창 텍스트
-  const [searchKeyword, setSearchKeyword] = useState(''); // 실제 검색 버튼 눌렀을 때의 값
+  const [searchInput, setSearchInput] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
 
   const itemsPerPage = 12;
 
-  // --- 2. 쿼리에 검색 변수 추가 ---
   const { data, loading, refetch } = useQuery<IGetChurchAlbumBoardData>(
     FIND_ALL_CHURCH_ALBUM_BOARD_QUERY,
     {
@@ -44,46 +53,61 @@ function ChurchAlbumBoard() {
         input: {
           page: currentPage,
           take: itemsPerPage,
-          search: searchKeyword, // 🚀 검색 키워드 전달
+          search: searchKeyword,
         },
       },
       fetchPolicy: 'network-only',
     },
   );
 
-  // 2. 삭제 뮤테이션 선언 (딱 한 번만 선언!)
+  const response = data?.findAllChurchAlbumBoard;
+  const boards = response?.results ?? [];
+  const totalPages = response?.totalPages ?? 1;
+  const totalResults = response?.totalResults ?? 0;
+
   const [deleteChurchAlbumBoardMutation, { loading: isDeleting }] = useMutation(
     DELETE_CHURCH_ALBUM_BOARD,
     {
-      onCompleted: (data) => {
-        if (data.deleteChurchAlbumBoard.ok) {
+      onCompleted: async (res) => {
+        const result = res?.deleteChurchAlbumBoard;
+        if (result?.ok) {
           alert('성공적으로 삭제되었습니다.');
+          const remainingCount = boards.length - selectedIds.length;
           setSelectedIds([]);
-          refetch();
+          if (remainingCount <= 0 && currentPage > 1) {
+            setCurrentPage((prev) => prev - 1);
+          } else {
+            await refetch();
+          }
         } else {
-          alert(`삭제 실패: ${data.deleteChurchAlbumBoard.error}`);
+          alert(`삭제 실패: ${result?.error || '알 수 없는 오류'}`);
         }
+      },
+      onError: (err) => {
+        alert(`삭제 중 오류가 발생했습니다: ${err.message}`);
       },
     },
   );
 
-  // 3. 삭제 버튼 클릭 핸들러
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) {
-      deleteChurchAlbumBoardMutation({
+    if (!window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) return;
+
+    try {
+      await deleteChurchAlbumBoardMutation({
         variables: {
           input: { ids: selectedIds },
         },
       });
+    } catch {
+      // onError에서 안내
     }
   };
 
-  // --- 3. 검색 실행 핸들러 ---
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearchKeyword(searchInput);
-    setCurrentPage(1); // 검색 시 첫 페이지로 이동
+    setSearchKeyword(searchInput.trim());
+    setCurrentPage(1);
   };
 
   const handleReset = () => {
@@ -92,13 +116,10 @@ function ChurchAlbumBoard() {
     setCurrentPage(1);
   };
 
-  // --- 로직 처리부 ---
   if (loading && !data) return <Container>데이터를 불러오는 중입니다...</Container>;
 
-  const response = data?.findAllChurchAlbumBoard;
-  const boards = response?.results || [];
-  const totalPages = response?.totalPages || 1;
-  const totalResults = response?.totalResults || 0; // 🚀 역순 번호 계산용
+  const isAllSelected =
+    boards.length > 0 && boards.every((board) => selectedIds.includes(board.id));
 
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) =>
@@ -107,10 +128,11 @@ function ChurchAlbumBoard() {
   };
 
   const toggleAll = () => {
-    if (selectedIds.length === boards.length) {
-      setSelectedIds([]);
+    if (isAllSelected) {
+      const currentPageIds = new Set(boards.map((b) => b.id));
+      setSelectedIds((prev) => prev.filter((id) => !currentPageIds.has(id)));
     } else {
-      setSelectedIds(boards.map((b) => b.id));
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...boards.map((b) => b.id)])));
     }
   };
 
@@ -120,10 +142,9 @@ function ChurchAlbumBoard() {
         <div>
           <h2>교우동정 관리</h2>
           <p>
-            전체 항목: {response?.totalResults || 0}개 | 선택됨: {selectedIds.length}개
+            전체 항목: {totalResults}개 | 선택됨: {selectedIds.length}개
           </p>
         </div>
-        {/* --- 4. 검색 UI 섹션 추가 --- */}
         <SearchWrapper onSubmit={handleSearch}>
           <SearchInput
             placeholder="제목 또는 작성자 검색"
@@ -143,12 +164,16 @@ function ChurchAlbumBoard() {
 
         <ButtonGroup>
           <DeleteButton
+            type="button"
             disabled={selectedIds.length === 0 || isDeleting}
             onClick={handleDelete}
           >
             {isDeleting ? '삭제 중...' : '선택 삭제'}
           </DeleteButton>
-          <WriteButton onClick={() => navigate('/admin/church-album/create')}>
+          <WriteButton
+            type="button"
+            onClick={() => navigate('/admin/church-album/create')}
+          >
             새 글 작성
           </WriteButton>
         </ButtonGroup>
@@ -162,7 +187,7 @@ function ChurchAlbumBoard() {
                 <input
                   type="checkbox"
                   onChange={toggleAll}
-                  checked={boards.length > 0 && selectedIds.length === boards.length}
+                  checked={isAllSelected}
                 />
               </th>
               <th style={{ width: '80px' }}>번호</th>
@@ -174,12 +199,11 @@ function ChurchAlbumBoard() {
           </thead>
           <tbody>
             {boards.map((board, index) => {
-              // 🚀 역순 번호 계산 로직
-              // 전체 개수(totalResults)에서 (이전 페이지들까지의 개수 + 현재 인덱스)를 차감
               const displayNum =
                 totalResults > 0
                   ? totalResults - ((currentPage - 1) * itemsPerPage + index)
                   : boards.length - index;
+              const thumbSrc = resolveMediaUrl(board.thumbnailUrl);
 
               return (
                 <tr
@@ -193,15 +217,12 @@ function ChurchAlbumBoard() {
                       onChange={() => toggleSelect(board.id)}
                     />
                   </td>
-
-                  {/* 🚀 계산된 역순 번호 표시 */}
                   <td className="center">{displayNum}</td>
-
                   <td className="title-cell">
-                    {board.thumbnailUrl && (
+                    {thumbSrc && (
                       <SmallThumb
-                        src={board.thumbnailUrl}
-                        alt="thumb"
+                        src={thumbSrc}
+                        alt={`${board.title} 썸네일`}
                       />
                     )}
                     <span>{board.title}</span>
@@ -209,7 +230,10 @@ function ChurchAlbumBoard() {
                   <td className="center">{board.author}</td>
                   <td className="center">{new Date(board.createdAt).toLocaleDateString()}</td>
                   <td className="center">
-                    <EditButton onClick={() => navigate(`/admin/church-album/edit/${board.id}`)}>
+                    <EditButton
+                      type="button"
+                      onClick={() => navigate(`/admin/church-album/edit/${board.id}`)}
+                    >
                       수정
                     </EditButton>
                   </td>
@@ -219,7 +243,6 @@ function ChurchAlbumBoard() {
           </tbody>
         </StyledTable>
 
-        {/* --- 5. 검색 결과가 없을 때의 처리 --- */}
         {boards.length === 0 && !loading && (
           <EmptyMsg>
             {searchKeyword
@@ -232,6 +255,7 @@ function ChurchAlbumBoard() {
       {boards.length > 0 && totalPages > 1 && (
         <Pagination>
           <PageBtn
+            type="button"
             disabled={currentPage === 1}
             onClick={() => setCurrentPage((prev) => prev - 1)}
           >
@@ -241,6 +265,7 @@ function ChurchAlbumBoard() {
           {[...Array(totalPages)].map((_, i) => (
             <PageNum
               key={i}
+              type="button"
               $active={currentPage === i + 1}
               onClick={() => setCurrentPage(i + 1)}
             >
@@ -249,6 +274,7 @@ function ChurchAlbumBoard() {
           ))}
 
           <PageBtn
+            type="button"
             disabled={currentPage === totalPages}
             onClick={() => setCurrentPage((prev) => prev + 1)}
           >
@@ -270,9 +296,8 @@ const SearchWrapper = styled.form`
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid #dee2e6;
-  margin-bottom: 2px; /* Header 정렬용 */
+  margin-bottom: 2px;
 `;
-
 const SearchInput = styled.input`
   border: none;
   background: transparent;
@@ -283,7 +308,6 @@ const SearchInput = styled.input`
     color: #adb5bd;
   }
 `;
-
 const SearchButton = styled.button`
   background: #495057;
   color: white;
@@ -296,7 +320,6 @@ const SearchButton = styled.button`
     background: #343a40;
   }
 `;
-
 const ResetButton = styled.button`
   background: none;
   border: none;
@@ -309,8 +332,6 @@ const ResetButton = styled.button`
     color: #212529;
   }
 `;
-
-// (이하 스타일드 컴포넌트 정의는 기존과 동일하게 유지)
 const Container = styled.div`
   padding: 40px;
   max-width: 1200px;
@@ -415,8 +436,6 @@ const EmptyMsg = styled.div`
   padding: 80px 0;
   color: #999;
 `;
-
-// --- 추가된 스타일드 컴포넌트 ---
 const Pagination = styled.div`
   display: flex;
   justify-content: center;
@@ -424,7 +443,6 @@ const Pagination = styled.div`
   gap: 8px;
   margin-top: 30px;
 `;
-
 const PageBtn = styled.button`
   padding: 5px 10px;
   border: 1px solid #ddd;
@@ -436,7 +454,6 @@ const PageBtn = styled.button`
     cursor: not-allowed;
   }
 `;
-
 const PageNum = styled.button<{ $active: boolean }>`
   padding: 5px 10px;
   border: 1px solid ${(props) => (props.$active ? '#2f80ed' : '#ddd')};

@@ -15,6 +15,24 @@ import {
 } from '../../../types/grapql_call';
 import ChurchAlbumBlockToolbar from '../../../components/AdminComponents/ChurchAlbumBlockToolbar';
 
+// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
+type ErrorPayload = {
+  message?: string;
+  error?: string;
+  exists?: boolean;
+  url?: string;
+};
+
+const safeDecode = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 export default function EditChurchAlbumBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_ALBUM);
   const { id } = useParams<{ id: string }>();
@@ -22,7 +40,6 @@ export default function EditChurchAlbumBoard() {
   const [author, setAuthor] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
 
-  // 1. 현재 로그인한 내 정보 가져오기
   const { data: meData, loading: meLoading } = useMe();
 
   const [title, setTitle] = useState('');
@@ -32,19 +49,17 @@ export default function EditChurchAlbumBoard() {
   const { data: boardData, loading: boardLoading } = useQuery(FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY, {
     variables: { id: Number(id) },
     skip: !id,
-    fetchPolicy: 'network-only', // 캐시를 무시하고 서버 데이터를 우선함
+    fetchPolicy: 'network-only',
   });
 
   const [editBoard, { loading: editLoading }] = useMutation(EDIT_CHURCH_ALBUM_BOARD);
 
-  // 🚀 유튜브 ID 추출 유틸
   const getYoutubeId = (url: string) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=|shorts\/)([^#&?]*).*/;
     const match = url.match(regExp);
     return match && match[2].length === 11 ? match[2] : null;
   };
 
-  // 파일명 검증 유틸
   const getSafeFileData = (
     file: File,
   ): { safeName: string; isValid: boolean; message?: string } => {
@@ -70,37 +85,71 @@ export default function EditChurchAlbumBoard() {
     return { safeName, isValid: true };
   };
 
-  // 🚀 S3 및 홈서버(Local) 공용 통합 파일 업로드 함수
+  const checkFileExists = async (fileName: string): Promise<boolean> => {
+    const query = new URLSearchParams({
+      fileName,
+      boardType: String(BoardType.CHURCH_ALBUM),
+    });
+
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let data: ErrorPayload | null = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.message || `파일 중복 확인 실패 (${response.status})`);
+    }
+
+    return Boolean(data?.exists);
+  };
+
   const uploadFile = async (file: File): Promise<string> => {
     const { safeName, isValid, message } = getSafeFileData(file);
 
     if (!isValid) {
-      throw new Error(message);
+      throw new Error(message || '유효하지 않은 파일명입니다.');
     }
 
     const formData = new FormData();
-    const renamedFile = new File([file], safeName, { type: file.type });
+    formData.append('file', file, safeName);
+    formData.append('originalFileName', file.name);
+    formData.append('boardType', String(BoardType.CHURCH_ALBUM));
+    formData.append('subPath', 'album');
 
-    formData.append('file', renamedFile);
-    formData.append('boardType', BoardType.CHURCH_ALBUM);
-
-    const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:4000';
-
-    const response = await fetch(`${API_BASE_URL}/uploads/file`, {
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
+      credentials: 'include',
     });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || '서버 파일 업로드 실패');
+    const rawText = await response.text();
+    let parsed: ErrorPayload | null = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
     }
 
-    const data = await response.json();
-    return data.url; // 백엔드에서 S3 URL 또는 로컬 서버 저장 URL이 반환됨
+    if (!response.ok) {
+      throw new Error(
+        parsed?.message || parsed?.error || rawText || `서버 파일 업로드 실패 (${response.status})`,
+      );
+    }
+
+    if (!parsed?.url) {
+      throw new Error('업로드 응답에 url이 없습니다.');
+    }
+
+    return parsed.url;
   };
 
-  // 데이터 초기화 및 본인 확인
   useEffect(() => {
     if (meLoading || boardLoading) return;
     if (!boardData?.findChurchAlbumBoardById?.ok) return;
@@ -108,9 +157,9 @@ export default function EditChurchAlbumBoard() {
     const board = boardData.findChurchAlbumBoardById.result;
     const me = meData?.me;
 
-    // 권한 체크
     if (me && board) {
-      const isAdmin = me.role === 'Admin' || me.role === 'SuperAdmin';
+      const userRole = String(me.role || '').toUpperCase();
+      const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
       const isOwner = board.user?.id && Number(me.id) === Number(board.user.id);
 
       if (!isAdmin && !isOwner) {
@@ -124,8 +173,9 @@ export default function EditChurchAlbumBoard() {
 
       if (board.blocks) {
         const initialBlocks: BoardBlock[] = board.blocks.map((b: any) => {
-          const isImage = b.type === 'IMAGE';
-          const isVideo = b.type === 'VIDEO';
+          const normalizedType = String(b.type || '').toLowerCase();
+          const isImage = normalizedType === 'image';
+          const isVideo = normalizedType === 'video';
 
           let processedFileName = '';
           if (isImage && b.url) {
@@ -133,29 +183,26 @@ export default function EditChurchAlbumBoard() {
             const underscoreIndex = fullFileName.indexOf('_');
             processedFileName =
               underscoreIndex !== -1
-                ? decodeURIComponent(fullFileName.substring(underscoreIndex + 1))
-                : decodeURIComponent(fullFileName);
+                ? safeDecode(fullFileName.substring(underscoreIndex + 1))
+                : safeDecode(fullFileName);
           }
 
           return {
             id: uuid(),
-            type: b.type.toLowerCase(),
+            type: normalizedType as BoardBlock['type'],
             content: b.content || '',
             url: isVideo ? b.url : '',
             previewUrl: isImage ? b.url : '',
             fileName: isImage ? processedFileName : '',
             isThumbnail: isImage && b.url === board.thumbnailUrl,
             selected: false,
-          };
+          } as BoardBlock;
         });
         setBlocks(initialBlocks);
       }
     }
   }, [boardData, boardLoading, meData, meLoading, navigate]);
 
-  /* =============================
-      블록 핸들러
-  ============================== */
   const addTextBlock = () =>
     setBlocks((prev) => [...prev, { id: uuid(), type: 'text', content: '', selected: false }]);
 
@@ -218,7 +265,7 @@ export default function EditChurchAlbumBoard() {
   const removeBlock = (blockId: string) => {
     setBlocks((prev) => {
       const target = prev.find((b) => b.id === blockId);
-      if (target?.type === 'image' && target.previewUrl.startsWith('blob:')) {
+      if (target?.type === 'image' && target.previewUrl?.startsWith('blob:')) {
         URL.revokeObjectURL(target.previewUrl);
       }
       return prev.filter((b) => b.id !== blockId);
@@ -229,6 +276,7 @@ export default function EditChurchAlbumBoard() {
     setBlocks((prev) => {
       const oldIndex = prev.findIndex((b) => b.id === activeId);
       const newIndex = prev.findIndex((b) => b.id === overId);
+      if (oldIndex === -1 || newIndex === -1) return prev;
       return arrayMove(prev, oldIndex, newIndex);
     });
   };
@@ -241,7 +289,7 @@ export default function EditChurchAlbumBoard() {
     setBlocks((prev) =>
       prev.map((block) => {
         if (block.id !== blockId || block.type !== 'image') return block;
-        if (block.previewUrl.startsWith('blob:')) URL.revokeObjectURL(block.previewUrl);
+        if (block.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(block.previewUrl);
         return {
           ...block,
           file: newFile,
@@ -252,22 +300,38 @@ export default function EditChurchAlbumBoard() {
     );
   };
 
-  /* =============================
-      제출 로직 (수정)
-  ============================== */
   const onSubmit = async (e?: React.MouseEvent) => {
     if (e) e.preventDefault();
     if (!id) return;
     try {
       setUploading(true);
-      const finalBlocks = [];
+
+      const newImageFiles = blocks
+        .filter(
+          (b): b is Extract<BoardBlock, { type: 'image' }> => b.type === 'image' && Boolean(b.file),
+        )
+        .map((b) => b.file!);
+
+      for (const file of newImageFiles) {
+        const { safeName, isValid, message } = getSafeFileData(file);
+        if (!isValid) {
+          throw new Error(message || '유효하지 않은 파일명입니다.');
+        }
+        const isDuplicate = await checkFileExists(safeName);
+        if (isDuplicate) {
+          if (!window.confirm(`'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)) {
+            return;
+          }
+        }
+      }
+
+      const finalBlocks: { type: string; content?: string; url?: string }[] = [];
       let finalThumbnailUrl = '';
 
       for (const block of blocks) {
         if (block.type === 'text') {
           finalBlocks.push({ type: 'TEXT', content: block.content });
         } else if (block.type === 'image') {
-          // 새로 첨부된 경우만 통합 업로드 함수 호출, 아니면 기존 URL 유지
           const url = block.file ? await uploadFile(block.file) : block.previewUrl;
           finalBlocks.push({ type: 'IMAGE', url });
 
@@ -282,7 +346,7 @@ export default function EditChurchAlbumBoard() {
       if (!finalThumbnailUrl) {
         const firstImage = finalBlocks.find((b) => b.type === 'IMAGE');
         if (firstImage) {
-          finalThumbnailUrl = (firstImage as any).url;
+          finalThumbnailUrl = firstImage.url || '';
         }
       }
 
@@ -303,19 +367,20 @@ export default function EditChurchAlbumBoard() {
         ],
       });
 
-      if (result.data?.editChurchAlbumBoard.ok) {
+      if (result.data?.editChurchAlbumBoard?.ok) {
         alert('수정되었습니다.');
         navigate('/admin/church-album');
       } else {
         if (!finalThumbnailUrl) {
           alert('썸네일 이미지를 생성 또는 선택해주세요.');
         } else {
-          alert(result.data?.editChurchAlbumBoard.error || '수정 실패');
+          alert(result.data?.editChurchAlbumBoard?.error || '수정 실패');
         }
       }
-    } catch (e: any) {
-      console.error(e);
-      alert(`오류가 발생했습니다: ${e.message || '서버 통신 장애'}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '서버 통신 장애';
+      console.error(err);
+      alert(`오류가 발생했습니다: ${message}`);
     } finally {
       setUploading(false);
     }
@@ -346,7 +411,7 @@ export default function EditChurchAlbumBoard() {
             placeholder="제목"
             ref={titleRef}
             value={title}
-            onChange={(e: any) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
           />
           <BoadBlockEditor
             blocks={blocks}
@@ -375,15 +440,16 @@ export default function EditChurchAlbumBoard() {
 
         <PreviewSection>
           {title && <PreviewTitle>{title}</PreviewTitle>}
-          {blocks.map((block) => {
+          {blocks.map((block, index) => {
             if (block.type === 'image')
               return (
                 <PreviewImageCard key={block.id}>
                   <img
                     src={block.previewUrl}
-                    alt=""
+                    alt="preview"
                   />
                   <ThumbnailButton
+                    type="button"
                     $active={block.isThumbnail}
                     onClick={() => setThumbnail(block.id)}
                   >
@@ -402,7 +468,7 @@ export default function EditChurchAlbumBoard() {
               return (
                 <VideoPreviewWrapper key={block.id}>
                   <iframe
-                    title="유튜브 동영상 미리보기" // 👈 title 속성 추가
+                    title={`${title || '앨범'} 유튜브 동영상 ${index + 1} (${block.id})`}
                     src={block.url}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
@@ -425,15 +491,11 @@ export default function EditChurchAlbumBoard() {
   );
 }
 
-/* =============================
-   Styled Components
-============================== */
 const Container = styled.div`
   max-width: 100vw;
   margin: 0 auto;
   padding: 32px 24px 64px;
 `;
-
 const LoadingOverlay = styled.div`
   position: fixed;
   top: 0;
@@ -449,7 +511,6 @@ const LoadingOverlay = styled.div`
   color: white;
   gap: 20px;
 `;
-
 const Spinner = styled.div`
   width: 50px;
   height: 50px;
@@ -464,26 +525,22 @@ const Spinner = styled.div`
     }
   }
 `;
-
 const LoadingText = styled.p`
   font-size: 18px;
   font-weight: 600;
   margin: 0;
 `;
-
 const TwoColumnLayout = styled.div`
   display: grid;
   grid-template-columns: 1.1fr 1fr;
   gap: 40px;
 `;
-
 const HeaderArea = styled.div`
   margin-bottom: 24px;
   h2 {
     margin-bottom: 4px;
   }
 `;
-
 const AuthorBox = styled.div`
   display: flex;
   gap: 8px;
@@ -493,13 +550,11 @@ const AuthorBox = styled.div`
     color: #222;
   }
 `;
-
 const EditorSection = styled.div`
   display: flex;
   flex-direction: column;
   gap: 10px;
 `;
-
 const PreviewSection = styled.div`
   background: #f9fafb;
   border-radius: 12px;
@@ -508,12 +563,10 @@ const PreviewSection = styled.div`
   flex-direction: column;
   gap: 20px;
 `;
-
 const PreviewTitle = styled.h3`
   font-size: 20px;
   font-weight: 700;
 `;
-
 const PreviewImageCard = styled.div`
   position: relative;
   img {
@@ -521,7 +574,6 @@ const PreviewImageCard = styled.div`
     border-radius: 8px;
   }
 `;
-
 const ThumbnailButton = styled.button<{ $active?: boolean }>`
   position: absolute;
   top: 8px;
@@ -534,7 +586,6 @@ const ThumbnailButton = styled.button<{ $active?: boolean }>`
   cursor: pointer;
   font-size: 16px;
 `;
-
 const HtmlContent = styled.div`
   font-size: 14px;
   line-height: 1.6;
@@ -563,7 +614,6 @@ const HtmlContent = styled.div`
     word-break: break-all;
   }
 `;
-
 const SubmitButton = styled.button`
   margin-top: 40px;
   width: 100%;
@@ -578,7 +628,6 @@ const SubmitButton = styled.button`
     background: #cbd5e1;
   }
 `;
-
 const VideoPreviewWrapper = styled.div`
   position: relative;
   width: 100%;

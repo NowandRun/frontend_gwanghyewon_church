@@ -51,34 +51,54 @@ function ChurchInformationBoard() {
       fetchPolicy: 'network-only',
     },
   );
-  // 2. 삭제 뮤테이션 선언
+
+  // 2. boards를 먼저 선언 (early return 전후로 참조 위치 확인)
+  const response = data?.findAllChurchInformationBoard;
+  const boards = response?.results ?? [];
+  const totalPages = response?.totalPages ?? 1;
+  const totalResults = response?.totalResults ?? 0;
+
   const [deleteChurchInformationBoardMutation, { loading: isDeleting }] = useMutation(
     DELETE_CHURCH_INFORMATION_BOARD_MUTATION,
     {
-      // 삭제 후 리스트 갱신을 위해 refetchQueries를 쓸 수도 있지만,
-      // 현재 페이지 번호를 동적으로 유지하기 위해 onCompleted 내에서 refetch()를 쓰는 것이 더 직관적입니다.
-      onCompleted: (data) => {
-        const { ok, error } = data.deleteChurchInformationBoard;
+      onCompleted: (res) => {
+        const { ok, error: mutationError } = res.deleteChurchInformationBoard;
         if (ok) {
           alert('성공적으로 삭제되었습니다.');
           setSelectedIds([]);
-          refetch(); // 현재 보고 있는 페이지의 목록을 새로고침
+          refetch();
         } else {
-          alert(`삭제 실패: ${error}`);
+          alert(`삭제 실패: ${mutationError || '알 수 없는 오류'}`);
         }
+      },
+      onError: (err) => {
+        alert(`삭제 중 오류가 발생했습니다: ${err.message}`);
       },
     },
   );
 
-  // 3. 삭제 버튼 클릭 핸들러
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) {
-      deleteChurchInformationBoardMutation({
-        variables: {
-          input: { ids: selectedIds },
-        },
+    if (!window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) return;
+
+    try {
+      await deleteChurchInformationBoardMutation({
+        variables: { input: { ids: selectedIds } },
       });
+    } catch {
+      // onError에서 안내
+    }
+  };
+
+  const isAllSelected =
+    boards.length > 0 && boards.every((board) => selectedIds.includes(board.id));
+
+  const toggleAll = () => {
+    if (isAllSelected) {
+      const currentPageIds = new Set(boards.map((b) => b.id));
+      setSelectedIds((prev) => prev.filter((id) => !currentPageIds.has(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...boards.map((b) => b.id)])));
     }
   };
 
@@ -99,24 +119,10 @@ function ChurchInformationBoard() {
   if (loading && !data) return <Container>데이터를 불러오는 중입니다...</Container>;
   if (error) return <Container>에러가 발생했습니다: {error.message}</Container>;
 
-  const response = data?.findAllChurchInformationBoard;
-  const boards = response?.results || [];
-  // ✅ 백엔드에서 계산해서 보내주는 totalPages 사용
-  const totalPages = response?.totalPages || 1;
-  const totalResults = response?.totalResults || 0; // 역순 번호 계산을 위해 필요
-
   const toggleSelect = (id: number) => {
     setSelectedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
     );
-  };
-
-  const toggleAll = () => {
-    if (selectedIds.length === boards.length) {
-      setSelectedIds([]);
-    } else {
-      setSelectedIds(boards.map((b) => b.id));
-    }
   };
 
   return (

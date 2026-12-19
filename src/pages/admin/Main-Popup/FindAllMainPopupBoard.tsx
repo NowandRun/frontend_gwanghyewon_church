@@ -60,26 +60,31 @@ function MainPopupBoard() {
   const [deleteMainPopupBoardMutation, { loading: isDeleting }] = useMutation(
     DELETE_MAIN_POPUP_BOARD,
     {
-      onCompleted: (data) => {
-        if (data.deleteMainPopupBoard.ok) {
+      onCompleted: (res) => {
+        if (res.deleteMainPopupBoard.ok) {
           alert('성공적으로 삭제되었습니다.');
           setSelectedIds([]);
           refetch();
         } else {
-          alert(`삭제 실패: ${data.deleteMainPopupBoard.error}`);
+          alert(`삭제 실패: ${res.deleteMainPopupBoard.error || '알 수 없는 오류'}`);
         }
+      },
+      onError: (err) => {
+        alert(`삭제 중 오류가 발생했습니다: ${err.message}`);
       },
     },
   );
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (selectedIds.length === 0) return;
-    if (window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) {
-      deleteMainPopupBoardMutation({
-        variables: {
-          input: { ids: selectedIds },
-        },
+    if (!window.confirm(`선택한 ${selectedIds.length}개의 항목을 삭제하시겠습니까?`)) return;
+
+    try {
+      await deleteMainPopupBoardMutation({
+        variables: { input: { ids: selectedIds } },
       });
+    } catch {
+      // onError에서 처리
     }
   };
 

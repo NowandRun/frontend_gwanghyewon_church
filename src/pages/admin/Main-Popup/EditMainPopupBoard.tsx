@@ -6,8 +6,25 @@ import { BoardBlock, BoardType } from '../../../types/types';
 import BoadBlockEditor from '../../../components/AdminComponents/AdminBoaderBlockEditor';
 import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
-import { EDIT_MAIN_POPUP_BOARD, FIND_MAIN_POPUP_BOARD_BY_ID_QUERY } from '../../../types/grapql_call';
+import {
+  EDIT_MAIN_POPUP_BOARD,
+  FIND_MAIN_POPUP_BOARD_BY_ID_QUERY,
+} from '../../../types/grapql_call';
 import { useMe } from '../../../hooks/useMe';
+
+// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
+type ErrorPayload = {
+  message?: string;
+  error?: string;
+  url?: string;
+};
+
+type ExistingBlockMeta = {
+  url: string;
+  fileName: string;
+};
 
 export default function EditMainPopupBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_MAIN_POPUP);
@@ -24,10 +41,16 @@ export default function EditMainPopupBoard() {
   const [blocks, setBlocks] = useState<BoardBlock[]>([]);
   const [uploading, setUploading] = useState(false);
 
+  // 기존 이미지 URL/파일명 보존용 (새 파일로 교체하지 않을 때 재사용)
+  const [existingBlocks, setExistingBlocks] = useState<{
+    landscape?: ExistingBlockMeta;
+    portrait?: ExistingBlockMeta;
+  }>({});
+
   const { data: boardData, loading: boardLoading } = useQuery(FIND_MAIN_POPUP_BOARD_BY_ID_QUERY, {
     variables: { id: Number(id) },
     skip: !id,
-    fetchPolicy: 'network-only', 
+    fetchPolicy: 'network-only',
   });
 
   const [editBoard, { loading: editLoading }] = useMutation(EDIT_MAIN_POPUP_BOARD);
@@ -40,27 +63,23 @@ export default function EditMainPopupBoard() {
       데이터 초기화
   ============================== */
   useEffect(() => {
-  // meData와 boardData가 모두 로드되었을 때만 실행
-  if (meData?.me && boardData?.findMainPopupBoardById?.result) {
-    const board = boardData.findMainPopupBoardById.result;
-    const me = meData.me;
+    if (meData?.me && boardData?.findMainPopupBoardById?.result) {
+      const board = boardData.findMainPopupBoardById.result;
+      const me = meData.me;
 
-    // 1. 작성자 본인인지 확인 (ID 값을 모두 숫자로 변환하여 비교)
-    // board.authorId가 없을 경우를 대비해 board.user?.id 등도 체크하는 것이 안전합니다.
-    const boardAuthorId = board.authorId || board.user?.id;
-    const isAuthor = Number(boardAuthorId) === Number(me.id);
+      const boardAuthorId = board.authorId || board.user?.id;
+      const isAuthor = Number(boardAuthorId) === Number(me.id);
 
-    // 2. 관리자 권한 확인 (대소문자 무관하게 비교)
-    const userRole = (me.role as string)?.toUpperCase();
-    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
+      const userRole = (me.role as string)?.toUpperCase();
+      const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
 
-    if (!isAuthor && !isAdmin) {
-      alert("수정 권한이 없습니다.");
-      navigate(-1);
+      if (!isAuthor && !isAdmin) {
+        alert('수정 권한이 없습니다.');
+        navigate(-1);
+      }
     }
-  }
-}, [meData, boardData, navigate]);
-  
+  }, [meData, boardData, navigate]);
+
   useEffect(() => {
     if (boardLoading || !boardData?.findMainPopupBoardById?.ok) return;
 
@@ -70,7 +89,13 @@ export default function EditMainPopupBoard() {
 
     if (board.blocks) {
       const initialBlocks: BoardBlock[] = [];
+      const preserved: { landscape?: ExistingBlockMeta; portrait?: ExistingBlockMeta } = {};
+
       if (board.blocks.landscape?.url) {
+        preserved.landscape = {
+          url: board.blocks.landscape.url,
+          fileName: board.blocks.landscape.fileName || '',
+        };
         initialBlocks.push({
           id: 'landscape',
           type: 'image',
@@ -80,6 +105,10 @@ export default function EditMainPopupBoard() {
         } as BoardBlock);
       }
       if (board.blocks.portrait?.url) {
+        preserved.portrait = {
+          url: board.blocks.portrait.url,
+          fileName: board.blocks.portrait.fileName || '',
+        };
         initialBlocks.push({
           id: 'portrait',
           type: 'image',
@@ -88,6 +117,8 @@ export default function EditMainPopupBoard() {
           selected: false,
         } as BoardBlock);
       }
+
+      setExistingBlocks(preserved);
       setBlocks(initialBlocks);
     }
   }, [boardData, boardLoading]);
@@ -98,10 +129,7 @@ export default function EditMainPopupBoard() {
   const getSafeFileData = (
     file: File,
   ): { safeName: string; isValid: boolean; message?: string } => {
-    // 공백을 하이픈(-)으로 치환 (연속된 공백도 하나로 치환)
     const safeName = file.name.replace(/\s+/g, '-');
-
-    // 금지 특수문자 체크
     const forbiddenChars = /[\\<>|^!*{}[\]"`~#()+=,;: @&]/;
 
     if (forbiddenChars.test(safeName)) {
@@ -123,48 +151,74 @@ export default function EditMainPopupBoard() {
     return { safeName, isValid: true };
   };
 
-    // 2. 서버에 파일 중복 여부 확인
-    const checkFileExists = async (fileName: string): Promise<boolean> => {
-      try {
-        const response = await fetch(
-          `http://localhost:4000/uploads/check-exists?fileName=${encodeURIComponent(
-            fileName,
-          )}&boardType=${BoardType.CHURCH_MAIN_POPUP}`,
-        );
-        const data = await response.json();
-        return data.exists; // true면 중복
-      } catch (e) {
-        return false;
-      }
-    };
+  const checkFileExists = async (fileName: string): Promise<boolean> => {
+    const query = new URLSearchParams({
+      fileName,
+      boardType: String(BoardType.CHURCH_MAIN_POPUP),
+    });
 
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+      credentials: 'include',
+    });
 
-  const uploadFileToS3 = async (
+    const rawText = await response.text();
+    let data: { exists?: boolean; message?: string } | null = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.message || `파일 중복 확인 실패 (${response.status})`);
+    }
+
+    return Boolean(data?.exists);
+  };
+
+  const uploadFileToStorage = async (
     file: File,
     orientation: 'landscape' | 'portrait',
   ): Promise<string> => {
     const { safeName, isValid, message } = getSafeFileData(file);
-    if (!isValid) throw new Error(message);
+    if (!isValid) {
+      throw new Error(message || '유효하지 않은 파일명입니다.');
+    }
 
     const formData = new FormData();
-    // 🚀 [수정 포인트 1] File 객체를 강제로 재포장하지 않고 원본 파일 객체를 그대로 넘깁니다.
-    // 🚀 [수정 포인트 2] 한글 깨짐 방지를 위해 파일명을 encodeURIComponent로 안전하게 변환하여 3번째 인자로 전달합니다.
-    formData.append('file', file, encodeURIComponent(safeName));
-    
-    // (선택) 백엔드에서 req.file 접근 외에도 쉽게 원본명을 조회할 수 있도록 텍스트 필드로도 하나 넘겨줍니다.
-    formData.append('originalFileName', encodeURIComponent(file.name));
-
-    formData.append('boardType', BoardType.CHURCH_MAIN_POPUP);
+    formData.append('file', file, safeName);
+    formData.append('originalFileName', file.name);
+    formData.append('boardType', String(BoardType.CHURCH_MAIN_POPUP));
     formData.append('subPath', orientation);
 
-    const response = await fetch('http://localhost:4000/uploads/file', {
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
+      credentials: 'include',
     });
 
-    if (!response.ok) throw new Error(`${file.name} 업로드 실패`);
-    const data = await response.json();
-    return data.url;
+    const rawText = await response.text();
+    let parsed: ErrorPayload | null = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        parsed?.message ||
+          parsed?.error ||
+          rawText ||
+          `${file.name} 업로드 실패 (${response.status})`,
+      );
+    }
+
+    if (!parsed?.url) {
+      throw new Error(`${file.name} 업로드 응답에 url이 없습니다.`);
+    }
+
+    return parsed.url;
   };
 
   const addSpecificImage = (files: FileList, orientation: 'landscape' | 'portrait') => {
@@ -187,25 +241,24 @@ export default function EditMainPopupBoard() {
     });
   };
 
-  const handleReplaceImage = (id: string, files: FileList | File[]) => {
+  const handleReplaceImage = (blockId: string, files: FileList | File[]) => {
     const file = files instanceof FileList ? files[0] : files[0];
     if (!file) return;
 
     const previewUrl = URL.createObjectURL(file);
-    const orientation = id as 'landscape' | 'portrait';
+    const orientation = blockId as 'landscape' | 'portrait';
 
     setBlocks((prev) =>
       prev.map((block) =>
-        block.id === id
+        block.id === blockId
           ? {
               ...block,
               file,
               previewUrl,
-              // ✅ 교체 시에도 파일명을 명확하게 업데이트합니다.
               fileName: `[${orientation === 'landscape' ? 'EDIT 가로' : 'EDIT 세로'}] ${file.name}`,
             }
-          : block
-      )
+          : block,
+      ),
     );
   };
 
@@ -221,38 +274,45 @@ export default function EditMainPopupBoard() {
     try {
       setUploading(true);
 
-      // 🚀 [파일명 중복 체크 단계]
       const targetImages = [
         { block: landscape, type: 'landscape' as const },
         { block: portrait, type: 'portrait' as const },
       ];
 
+      // 새 파일이 선택된 항목만 중복 체크
       for (const item of targetImages) {
         if (isImageBlock(item.block) && item.block.file) {
           const { safeName } = getSafeFileData(item.block.file);
           const isDuplicate = await checkFileExists(safeName);
           if (isDuplicate) {
-            if (
-              !window.confirm(`'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)
-            ) {
-              setUploading(false);
-              return; 
+            const shouldOverwrite = window.confirm(
+              `'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`,
+            );
+            if (!shouldOverwrite) {
+              return;
             }
           }
         }
       }
 
-      // 🚀 [S3 업로드 단계]
-      let landscapeUrl = '';
-      let portraitUrl = '';
+      // 새 파일이 있으면 업로드하고, 없으면 기존 URL/파일명 유지
+      let landscapeUrl = existingBlocks.landscape?.url ?? '';
+      let landscapeFileName = existingBlocks.landscape?.fileName ?? '';
+      let portraitUrl = existingBlocks.portrait?.url ?? '';
+      let portraitFileName = existingBlocks.portrait?.fileName ?? '';
 
       if (isImageBlock(landscape) && landscape.file) {
-        landscapeUrl = await uploadFileToS3(landscape.file, 'landscape');
+        landscapeUrl = await uploadFileToStorage(landscape.file, 'landscape');
+        landscapeFileName = landscape.file.name;
       }
       if (isImageBlock(portrait) && portrait.file) {
-        portraitUrl = await uploadFileToS3(portrait.file, 'portrait');
+        portraitUrl = await uploadFileToStorage(portrait.file, 'portrait');
+        portraitFileName = portrait.file.name;
       }
 
+      if (!landscapeUrl || !portraitUrl) {
+        throw new Error('가로형 또는 세로형 이미지 URL이 비어 있습니다.');
+      }
 
       const result = await editBoard({
         variables: {
@@ -260,8 +320,16 @@ export default function EditMainPopupBoard() {
             id: Number(id),
             title: title.trim(),
             blocks: {
-              landscape: { type: 'IMAGE', url: landscapeUrl, fileName: isImageBlock(landscape) && landscape.file ? landscape.file.name : ''  },
-              portrait: { type: 'IMAGE', url: portraitUrl, fileName: isImageBlock(portrait) && portrait.file ? portrait.file.name : '' },
+              landscape: {
+                type: 'IMAGE',
+                url: landscapeUrl,
+                fileName: landscapeFileName,
+              },
+              portrait: {
+                type: 'IMAGE',
+                url: portraitUrl,
+                fileName: portraitFileName,
+              },
             },
           },
         },
@@ -270,9 +338,12 @@ export default function EditMainPopupBoard() {
       if (result.data?.editMainPopupBoard?.ok) {
         alert('수정되었습니다.');
         navigate('/admin/main-popup');
+      } else {
+        alert(`수정 실패: ${result.data?.editMainPopupBoard?.error || '알 수 없는 에러'}`);
       }
-    } catch (error: any) {
-      alert(`오류: ${error.message}`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`오류: ${message}`);
     } finally {
       setUploading(false);
     }
@@ -302,14 +373,13 @@ export default function EditMainPopupBoard() {
             placeholder="팝업 제목 (관리용)"
             ref={titleRef}
             value={title}
-            onChange={(e: any) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
           />
 
           <BoadBlockEditor
             blocks={blocks}
-            onRemoveBlock={(id) => setBlocks((prev) => prev.filter((b) => b.id !== id))}
-            // ✅ 아래 항목을 추가하여 전달합니다.
-            onReplaceImage={handleReplaceImage} 
+            onRemoveBlock={(blockId) => setBlocks((prev) => prev.filter((b) => b.id !== blockId))}
+            onReplaceImage={handleReplaceImage}
           />
 
           <UploadControls>

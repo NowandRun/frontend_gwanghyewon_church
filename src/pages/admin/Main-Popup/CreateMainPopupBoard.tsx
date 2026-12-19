@@ -9,6 +9,14 @@ import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_MAIN_POPUP_BOARD_MUTATION } from '../../../types/grapql_call';
 
+// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
+const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+
+type ErrorPayload = {
+  message?: string;
+  error?: string;
+};
+
 export default function CreateMainPopupBoard() {
   useTabConcurrency(PAGE_IDS.CHURCH_MAIN_POPUP);
   const navigate = useNavigate();
@@ -26,17 +34,14 @@ export default function CreateMainPopupBoard() {
   };
 
   /* =============================
-      S3 업로드 및 중복 체크 로직
+      파일 업로드 및 중복 체크 로직
   ============================== */
 
   // 1. 파일명 안전 검사 및 정리
   const getSafeFileData = (
     file: File,
   ): { safeName: string; isValid: boolean; message?: string } => {
-    // 공백을 하이픈(-)으로 치환 (연속된 공백도 하나로 치환)
     const safeName = file.name.replace(/\s+/g, '-');
-
-    // 금지 특수문자 체크
     const forbiddenChars = /[\\<>|^!*{}[\]"`~#()+=,;: @&]/;
 
     if (forbiddenChars.test(safeName)) {
@@ -60,57 +65,78 @@ export default function CreateMainPopupBoard() {
 
   // 2. 서버에 파일 중복 여부 확인
   const checkFileExists = async (fileName: string): Promise<boolean> => {
+    const query = new URLSearchParams({
+      fileName,
+      boardType: String(BoardType.CHURCH_MAIN_POPUP),
+    });
+
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+      credentials: 'include',
+    });
+
+    const rawText = await response.text();
+    let data: { exists?: boolean; message?: string } | null = null;
     try {
-      const response = await fetch(
-        `http://localhost:4000/uploads/check-exists?fileName=${encodeURIComponent(
-          fileName,
-        )}&boardType=${BoardType.CHURCH_MAIN_POPUP}`,
-      );
-      const data = await response.json();
-      return data.exists; // true면 중복
-    } catch (e) {
-      return false;
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = null;
     }
+
+    if (!response.ok) {
+      throw new Error(data?.message || `파일 중복 확인 실패 (${response.status})`);
+    }
+
+    return Boolean(data?.exists);
   };
 
-  // ✅ 수정된 uploadFileToS3 함수
-  const uploadFileToS3 = async (
+  // 3. 로컬/S3 듀얼 스토리지 업로드 엔드포인트 호출
+  const uploadFileToStorage = async (
     file: File,
     orientation: 'landscape' | 'portrait',
   ): Promise<string> => {
     const { safeName, isValid, message } = getSafeFileData(file);
-
     if (!isValid) {
-      throw new Error(message);
+      throw new Error(message || '유효하지 않은 파일명입니다.');
     }
 
     const formData = new FormData();
-
-    // 🚀 [수정 포인트 1] File 객체를 강제로 재포장하지 않고 원본 파일 객체를 그대로 넘깁니다.
-    // 🚀 [수정 포인트 2] 한글 깨짐 방지를 위해 파일명을 encodeURIComponent로 안전하게 변환하여 3번째 인자로 전달합니다.
-    formData.append('file', file, encodeURIComponent(safeName));
-    
-    // (선택) 백엔드에서 req.file 접근 외에도 쉽게 원본명을 조회할 수 있도록 텍스트 필드로도 하나 넘겨줍니다.
-    formData.append('originalFileName', encodeURIComponent(file.name));
-
-    formData.append('boardType', BoardType.CHURCH_MAIN_POPUP);
+    formData.append('file', file, safeName);
+    formData.append('originalFileName', file.name);
+    formData.append('boardType', String(BoardType.CHURCH_MAIN_POPUP));
     formData.append('subPath', orientation);
 
-    const response = await fetch('http://localhost:4000/uploads/file', {
+    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
       method: 'POST',
       body: formData,
+      credentials: 'include',
     });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || `${file.name} 업로드 실패`);
+    const rawText = await response.text();
+    let parsed: (ErrorPayload & { url?: string }) | null = null;
+    try {
+      parsed = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      parsed = null;
     }
 
-    const data = await response.json();
-    return data.url;
+    if (!response.ok) {
+      throw new Error(
+        parsed?.message ||
+          parsed?.error ||
+          rawText ||
+          `${file.name} 업로드 실패 (${response.status})`,
+      );
+    }
+
+    if (!parsed?.url) {
+      throw new Error(`${file.name} 업로드 응답에 url이 없습니다.`);
+    }
+
+    return parsed.url;
   };
 
   const [createBoard, { loading }] = useMutation(CREATE_MAIN_POPUP_BOARD_MUTATION);
+
   /* =============================
       블록 관리 로직
   ============================== */
@@ -149,7 +175,6 @@ export default function CreateMainPopupBoard() {
     try {
       setUploading(true);
 
-      // 🚀 [파일명 중복 체크 단계]
       const targetImages = [
         { block: landscape, type: 'landscape' as const },
         { block: portrait, type: 'portrait' as const },
@@ -160,38 +185,40 @@ export default function CreateMainPopupBoard() {
           const { safeName } = getSafeFileData(item.block.file);
           const isDuplicate = await checkFileExists(safeName);
           if (isDuplicate) {
-            if (
-              !window.confirm(`'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`)
-            ) {
-              setUploading(false);
-              return; 
+            const shouldOverwrite = window.confirm(
+              `'${safeName}' 파일이 이미 존재합니다. 덮어쓰시겠습니까?`,
+            );
+            if (!shouldOverwrite) {
+              return;
             }
           }
         }
       }
 
-      // 🚀 [S3 업로드 단계]
       let landscapeUrl = '';
       let portraitUrl = '';
 
       if (isImageBlock(landscape) && landscape.file) {
-        landscapeUrl = await uploadFileToS3(landscape.file, 'landscape');
+        landscapeUrl = await uploadFileToStorage(landscape.file, 'landscape');
       }
       if (isImageBlock(portrait) && portrait.file) {
-        portraitUrl = await uploadFileToS3(portrait.file, 'portrait');
+        portraitUrl = await uploadFileToStorage(portrait.file, 'portrait');
       }
 
-      // 🚀 [Mutation 실행]
       const result = await createBoard({
         variables: {
           input: {
             title: title.trim(),
             blocks: {
-              landscape: { type: 'IMAGE', url: landscapeUrl, fileName: isImageBlock(landscape) && landscape.file ? landscape.file.name : '' },
-              portrait: { 
-                type: 'IMAGE', 
+              landscape: {
+                type: 'IMAGE',
+                url: landscapeUrl,
+                fileName: isImageBlock(landscape) && landscape.file ? landscape.file.name : '',
+              },
+              portrait: {
+                type: 'IMAGE',
                 url: portraitUrl,
-                fileName: isImageBlock(portrait) && portrait.file ? portrait.file.name : ''
+                fileName: isImageBlock(portrait) && portrait.file ? portrait.file.name : '',
               },
             },
           },
@@ -204,8 +231,9 @@ export default function CreateMainPopupBoard() {
       } else {
         alert(`등록 실패: ${result.data?.createMainPopupBoard?.error || '알 수 없는 에러'}`);
       }
-    } catch (error: any) {
-      alert(`오류: ${error.message}`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      alert(`오류: ${message}`);
     } finally {
       setUploading(false);
     }
@@ -233,7 +261,7 @@ export default function CreateMainPopupBoard() {
             placeholder="팝업 제목 (관리용)"
             ref={titleRef}
             value={title}
-            onChange={(e: any) => setTitle(e.target.value)}
+            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
           />
 
           <BoadBlockEditor
@@ -310,7 +338,6 @@ export default function CreateMainPopupBoard() {
   );
 }
 
-// pages/admin/Charch-Information/Charch-Information-Board-Create.tsx 하단
 const Container = styled.div`
   max-width: 100vw;
   margin: 0 auto;
@@ -329,12 +356,12 @@ const LoadingOverlay = styled.div`
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgba(0, 0, 0, 0.5); // 화면 블럭 처리 (반투명 검정)
+  background-color: rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  z-index: 9999; // 최상단에 위치
+  z-index: 9999;
   color: white;
   gap: 20px;
 `;
@@ -393,9 +420,6 @@ const AuthorBox = styled.div`
   font-size: 14px;
 `;
 
-/* ==============================
-   Animations
-============================== */
 const popIn = keyframes`
   0% { opacity: 0; transform: translateY(12px) scale(0.95); }
   100% { opacity: 1; transform: translateY(0px) scale(1); }
@@ -406,9 +430,6 @@ const shine = keyframes`
   100% { left: 120%; }
 `;
 
-/* ==============================
-   Styled Components
-============================== */
 const UploadControls = styled.div`
   display: flex;
   gap: 12px;
@@ -438,7 +459,6 @@ const ToolbarButton = styled.button<{ $variant: 'landscape' | 'portrait' }>`
   cursor: pointer;
   transition: all 0.2s ease;
 
-  /* 가로형은 파란색 계열, 세로형은 검정색 계열로 구분 */
   background: ${(props) => (props.$variant === 'landscape' ? '#2563eb' : '#111827')};
   color: white;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
