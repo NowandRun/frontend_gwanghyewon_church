@@ -5,3 +5,6 @@ build
 .github
 README.md
 *.pem
+.env
+.env.*
+!.env.example
