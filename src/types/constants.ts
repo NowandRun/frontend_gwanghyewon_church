@@ -4,12 +4,7 @@ export const LOCALSTORAGE_TOKEN = 'LWA';
 export const LOCATION_ADDRESS = '충북 진천군 광혜원면 화랑3길 17';
 
 export function toUploadUrl(path: string): string {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const raw = (process.env.REACT_APP_API_URL ?? '').trim();
-  if (!/^https?:\/\//i.test(raw)) {
-    return normalizedPath;
-  }
-  return `${raw.replace(/\/+$/, '')}${normalizedPath}`;
+  return path.startsWith('/') ? path : `/${path}`;
 }
 
 export const SubPageBannerImages = {
