@@ -225,7 +225,36 @@ function MainPopupBoard() {
         )}
       </TableContainer>
 
-      {/* 페이지네이션 생략 (동일) */}
+      {totalPages > 1 && (
+        <Pagination>
+          <PageBtn
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+          >
+            이전
+          </PageBtn>
+
+          {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((page) => (
+            <PageNum
+              key={page}
+              type="button"
+              $active={page === currentPage}
+              onClick={() => setCurrentPage(page)}
+            >
+              {page}
+            </PageNum>
+          ))}
+
+          <PageBtn
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+          >
+            다음
+          </PageBtn>
+        </Pagination>
+      )}
     </Container>
   );
 }

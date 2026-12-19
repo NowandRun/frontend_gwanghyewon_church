@@ -6,8 +6,7 @@ import {
   DELETE_CHURCH_ALBUM_BOARD,
   FIND_ALL_CHURCH_ALBUM_BOARD_QUERY,
 } from '../../../types/grapql_call';
-
-const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+import { toUploadUrl } from '../../../types/constants';
 
 interface IChurchAlbumBoard {
   id: number;
@@ -33,7 +32,7 @@ function resolveMediaUrl(url?: string | null): string {
     return url;
   }
   const normalizedPath = url.startsWith('/') ? url : `/${url}`;
-  return UPLOAD_BASE_URL ? `${UPLOAD_BASE_URL}${normalizedPath}` : normalizedPath;
+  return toUploadUrl ? `${toUploadUrl}${normalizedPath}` : normalizedPath;
 }
 
 function ChurchAlbumBoard() {

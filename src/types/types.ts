@@ -1,4 +1,5 @@
 import { UserRole } from '../gql/graphql';
+import { SubPageBannerImages } from './constants';
 
 export type AuthErrorReason = 'EXPIRED' | 'INVALID' | 'IDLE_TIMEOUT' | null;
 
@@ -74,13 +75,6 @@ export interface MainVideos {
   sunday: Video[];
   friday: Video[];
 }
-
-// src/constants/subPageBannerImages.ts    /images/SubPage/250923-SubPage-배너-담임목사-사진.png
-export const SubPageBannerImages = {
-  Pastor: process.env.PUBLIC_URL + '/images/SubPage/SubPageBanner/251013-2025-단체사진.jpg',
-  School: process.env.PUBLIC_URL + '/images/SubPage/250923-SubPage-배너-주일학교.png',
-  Worship: process.env.PUBLIC_URL + '/images/SubPage/250923-SubPage-배너-예배.png',
-} as const;
 
 // 타입은 객체의 key를 그대로 활용
 export type SubPageBannerImageKey = keyof typeof SubPageBannerImages;

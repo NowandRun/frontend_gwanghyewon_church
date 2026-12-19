@@ -11,9 +11,7 @@ import EditorInput from '../../../components/AdminComponents/EditorInput';
 import { PAGE_IDS, useTabConcurrency } from '../../../hooks/useTabConcurrency';
 import { CREATE_CHURCH_INFORMATION_BOARD_MUTATION } from '../../../types/grapql_call';
 import ChurchInformationBlockToolbar from '../../../components/AdminComponents/ChurchInformationBlockToolbar';
-
-// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
-const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+import { toUploadUrl } from '../../../types/constants';
 
 type ErrorPayload = {
   message?: string;
@@ -93,7 +91,7 @@ export default function CreateChurchInformationBoard() {
       boardType: String(BoardType.CHURCH_INFORMATION),
     });
 
-    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+    const response = await fetch(`${toUploadUrl}/uploads/check-exists?${query.toString()}`, {
       credentials: 'include',
     });
 
@@ -128,7 +126,7 @@ export default function CreateChurchInformationBoard() {
     formData.append('boardType', String(BoardType.CHURCH_INFORMATION));
     formData.append('subPath', subPath);
 
-    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
+    const response = await fetch(`${toUploadUrl}/uploads/file`, {
       method: 'POST',
       body: formData,
       credentials: 'include',

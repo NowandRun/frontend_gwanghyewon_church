@@ -14,9 +14,7 @@ import {
   FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY,
 } from '../../../types/grapql_call';
 import ChurchAlbumBlockToolbar from '../../../components/AdminComponents/ChurchAlbumBlockToolbar';
-
-// React(CRA / Webpack) 환경변수 사용. 비워두면 현재 도메인 기준 상대경로(/uploads/...)로 호출
-const UPLOAD_BASE_URL = (process.env.REACT_APP_API_URL ?? '').replace(/\/+$/, '');
+import { toUploadUrl } from '../../../types/constants';
 
 type ErrorPayload = {
   message?: string;
@@ -91,7 +89,7 @@ export default function EditChurchAlbumBoard() {
       boardType: String(BoardType.CHURCH_ALBUM),
     });
 
-    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/check-exists?${query.toString()}`, {
+    const response = await fetch(`${toUploadUrl}/uploads/check-exists?${query.toString()}`, {
       credentials: 'include',
     });
 
@@ -123,7 +121,7 @@ export default function EditChurchAlbumBoard() {
     formData.append('boardType', String(BoardType.CHURCH_ALBUM));
     formData.append('subPath', 'album');
 
-    const response = await fetch(`${UPLOAD_BASE_URL}/uploads/file`, {
+    const response = await fetch(`${toUploadUrl}/uploads/file`, {
       method: 'POST',
       body: formData,
       credentials: 'include',

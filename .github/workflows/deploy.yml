@@ -47,7 +47,6 @@ jobs:
             REACT_APP_YOUTUBE_YOUTH_WORSHIP_ID=${{ secrets.YOUTUBE_YOUTH_WORSHIP_ID }}
             REACT_APP_KAKAO_MAP_KEY=${{ secrets.KAKAO_MAP_KEY }}
             GRAPHQL_SCHEMA_URL=${{ secrets.GRAPHQL_SCHEMA_URL }}
-            REACT_APP_API_URL=${{secrets.TEST_SERVER_HOST}}
 
       # 4단계: 홈서버 SSH 접속 후 원격 배포
       - name: Executing remote ssh commands to deploy
