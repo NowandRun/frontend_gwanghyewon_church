@@ -1,5 +1,5 @@
 // 변경
-import { createHashRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import React from 'react';
 import Root from '../Root';
 import Home from '../pages/common/Home';
@@ -27,7 +27,7 @@ const generatedRoutes = generateRoutes(menuItems);
 
 // 백오피스용 라우트
 const adminGeneratedRoutes = generateRoutes(adminMenuItems, '', true);
-const router = createHashRouter([
+const router = createBrowserRouter([
   {
     path: '/',
     element: <Root />,
