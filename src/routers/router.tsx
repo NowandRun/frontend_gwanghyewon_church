@@ -60,15 +60,15 @@ const router = createBrowserRouter([
   {
     path: '/admin',
     element: <LoggedInRouter />,
+    errorElement: <NotFound />,
     children: [
       {
         element: <AdminIdleGuard />,
         children: [
           {
             element: <AdminRoot />,
+            errorElement: <NotFound />,
             children: [
-              // ⭐ 중요: index는 하나만 설정합니다.
-              // /admin으로 들어오면 기본적으로 'church-info'로 보냅니다.
               {
                 index: true,
                 element: (
@@ -78,8 +78,6 @@ const router = createBrowserRouter([
                   />
                 ),
               },
-
-              // 📌 메뉴 기반 자동 생성 라우트
               ...adminGeneratedRoutes,
 
               // 📌 상세 편집/생성 페이지 (중복 제거 및 정리)

@@ -66,29 +66,35 @@ export const componentMap: Record<string, React.ComponentType<any>> = {
   'offering/': Online,
 };
 
-// ✅ menuItems 기반 중첩 라우트 + 동적 라우트 자동 추가
 export function generateRoutes(menuItems: any[], parentPath = '', isAdmin = false): RouteObject[] {
   return menuItems.map((menu: any) => {
-    const fullPath = parentPath ? `${parentPath}/${menu.path}` : menu.path;
+    const cleanPath = (menu.path ?? '').replace(/^\/+/, '');
+    const fullPath = parentPath ? `${parentPath}/${cleanPath}` : cleanPath;
 
-    // ✅ 관리자 메뉴인 경우: component 직접 지정됨
+    // 관리자 메뉴: component 직접 지정
     if (isAdmin && menu.component) {
       const Component = menu.component;
+      return cleanPath === ''
+        ? { index: true, element: <Component /> }
+        : { path: cleanPath, element: <Component /> };
+    }
+
+    // 일반 페이지: index 라우트 처리
+    if (cleanPath === '') {
+      const IndexComponent = componentMap[`${parentPath}/`] || componentMap[parentPath];
       return {
-        path: menu.path,
-        element: <Component />,
+        index: true,
+        element: IndexComponent ? <IndexComponent /> : undefined,
       };
     }
 
-    // ✅ 2️⃣ 일반 페이지의 경우 componentMap에서 매핑
-    const Component = componentMap[fullPath];
+    const Component =
+      componentMap[fullPath] || componentMap[`${fullPath}/`] || componentMap[cleanPath];
 
-    // 자식 메뉴가 있는 경우 (Outlet 포함)
     if (menu.children && menu.children.length > 0) {
-      const children = generateRoutes(menu.children, fullPath);
+      const children = generateRoutes(menu.children, fullPath, isAdmin);
 
-      // ✅ Broadcast 동영상 페이지 처리 (일반 사용자만)
-      if (!isAdmin && menu.path === 'broadcast') {
+      if (!isAdmin && cleanPath === 'broadcast') {
         children.push(
           { path: ':videoId', element: <VideoDetail /> },
           { path: 'friday/:videoId', element: <VideoDetail /> },
@@ -97,15 +103,14 @@ export function generateRoutes(menuItems: any[], parentPath = '', isAdmin = fals
       }
 
       return {
-        path: menu.path,
+        path: cleanPath,
         element: Component ? <Component /> : undefined,
         children,
       };
     }
 
-    // 자식 메뉴가 없는 경우
     return {
-      path: menu.path,
+      path: cleanPath,
       element: Component ? <Component /> : undefined,
     };
   });

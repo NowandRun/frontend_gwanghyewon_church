@@ -21,7 +21,7 @@ function Root() {
   const isDark = useRecoilValue(isdarkAtom);
   return (
     <PageLayout>
-      <ScrollToTop /> 
+      <ScrollToTop />
       <Header />
       <MainContent>
         <Outlet context={{ isDark }} />
