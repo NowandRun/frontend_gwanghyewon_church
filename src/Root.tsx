@@ -5,7 +5,7 @@ import { useRecoilValue } from 'recoil';
 import { isdarkAtom } from './types/atoms';
 import Footer from './components/Footer/Footer';
 import styled from 'styled-components';
-import ScrollToTop from './hooks/ScollToTop';
+import ScrollToTop from './hooks/ScrollToTop';
 
 const PageLayout = styled.div`
   min-height: 100vh;
