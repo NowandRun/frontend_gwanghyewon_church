@@ -39,7 +39,7 @@ function Friday() {
       try {
         const { videos, totalPages: fetchedTotalPages } = await fetchFromFridayWorshipPlaylists(
           currentPage,
-          9,
+          10,
         );
 
         if (cancelled) return;
