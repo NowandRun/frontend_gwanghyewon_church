@@ -96,7 +96,7 @@ function Friday() {
       {loading ? (
         <FridayLoadingWrapper>
           <FridaySkeletonGrid>
-            {Array.from({ length: 9 }).map((_, idx) => (
+            {Array.from({ length: 10 }).map((_, idx) => (
               <FridaySkeletonCard key={idx}>
                 <FridaySkeletonThumb />
                 <FridaySkeletonText />
