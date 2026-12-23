@@ -2,31 +2,67 @@ import React, { useEffect, useState } from 'react';
 import styled from 'styled-components';
 import { Video } from '../../../../types/types';
 import { fetchFromSundayWorshipPlaylists } from '../../../../types/youtube-api';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 function Worship() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [totalPages, setTotalPages] = useState<number>(0);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageGroup, setPageGroup] = useState<number>(0); // 현재 페이지 그룹 (0부터 시작)
   const [loading, setLoading] = useState<boolean>(true); // ✅ 로딩 상태 추가
   const maxVisible = 6; // 한 번에 보일 페이지 버튼 수
+
   const navigate = useNavigate(); // <-- useNavigate 훅
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // URL 쿼리에서 페이지 복원 (없거나 잘못된 값이면 1)
+  const rawPage = Number(searchParams.get('page'));
+  const currentPage = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+
+  // currentPage 기준으로 페이지 그룹을 파생 계산
+  const pageGroup = Math.floor((currentPage - 1) / maxVisible);
+
+  const setPage = (nextPage: number, replace = false) => {
+    const safePage = Math.max(1, nextPage);
+    const nextParams = new URLSearchParams(searchParams);
+    if (safePage === 1) {
+      nextParams.delete('page');
+    } else {
+      nextParams.set('page', String(safePage));
+    }
+    setSearchParams(nextParams, { replace });
+  };
 
   useEffect(() => {
+    let cancelled = false;
+
     const loadVideos = async () => {
+      setLoading(true);
       try {
-        const { videos, totalPages } = await fetchFromSundayWorshipPlaylists(currentPage, 9);
+        const { videos, totalPages: fetchedTotalPages } = await fetchFromSundayWorshipPlaylists(
+          currentPage,
+          10,
+        );
+
+        if (cancelled) return;
+
         setVideos(videos);
-        setTotalPages(totalPages);
+        setTotalPages(fetchedTotalPages);
+
+        // 전체 페이지 수보다 큰 쿼리(?page=999)로 들어온 경우 마지막 페이지로 보정
+        if (fetchedTotalPages > 0 && currentPage > fetchedTotalPages) {
+          setPage(fetchedTotalPages, true);
+        }
       } catch (err) {
-        console.error(err);
+        if (!cancelled) console.error(err);
       } finally {
-        setLoading(false); // ✅ 요청 완료 후
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadVideos();
+
+    return () => {
+      cancelled = true;
+    };
   }, [currentPage]);
 
   // 현재 페이지 그룹에 따라 보여줄 페이지 계산
@@ -35,23 +71,26 @@ function Worship() {
   const pagesToShow = Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i);
 
   const handlePrevGroup = () => {
-    if (pageGroup > 0) setPageGroup((prev) => prev - 1);
+    if (pageGroup > 0) {
+      const prevGroup = pageGroup - 1;
+      const targetPage = Math.min((prevGroup + 1) * maxVisible, totalPages);
+      setPage(targetPage);
+    }
   };
 
   const handleNextGroup = () => {
-    if ((pageGroup + 1) * maxVisible < totalPages) setPageGroup((prev) => prev + 1);
-  };
-
-  useEffect(() => {
-    // 페이지 이동 시, 그룹이 바뀌었는데 현재 페이지가 범위 밖이면 맞춰줌
-    if (currentPage < startPage || currentPage > endPage) {
-      setCurrentPage(startPage);
+    if ((pageGroup + 1) * maxVisible < totalPages) {
+      const nextGroup = pageGroup + 1;
+      const targetPage = nextGroup * maxVisible + 1;
+      setPage(targetPage);
     }
-  }, [pageGroup]);
+  };
 
   /** ✅ 영상 클릭 시 VideoDetail로 이동 + video 데이터 전달 */
   const handleVideoClick = (video: Video) => {
-    navigate(`${video.videoId}`, { state: { video, sectionName: '주일설교' } }); // /broadcast/friday/:videoId
+    navigate(`${video.videoId}`, {
+      state: { video, sectionName: '주일설교', fromPage: currentPage },
+    }); // /broadcast/friday/:videoId
   };
 
   return (
@@ -62,7 +101,7 @@ function Worship() {
       {loading ? (
         <WorshipLoadingWrapper>
           <WorshipSkeletonGrid>
-            {Array.from({ length: 9 }).map((_, idx) => (
+            {Array.from({ length: 10 }).map((_, idx) => (
               <WorshipSkeletonCard key={idx}>
                 <WorshipSkeletonThumb />
                 <WorshipSkeletonText />
@@ -108,7 +147,7 @@ function Worship() {
             {pagesToShow.map((page) => (
               <WorshipPageNationButton
                 key={page}
-                onClick={() => setCurrentPage(page)}
+                onClick={() => setPage(page)}
                 disabled={page === currentPage}
                 active={page === currentPage}
               >
