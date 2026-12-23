@@ -71,15 +71,19 @@ function Friday() {
     endPage >= startPage
       ? Array.from({ length: endPage - startPage + 1 }, (_, i) => startPage + i)
       : [];
-  const handlePrevPage = () => {
-    if (currentPage > 1) {
-      setPage(currentPage - 1);
+  const handlePrevGroup = () => {
+    if (pageGroup > 0) {
+      const prevGroup = pageGroup - 1;
+      const targetPage = Math.min((prevGroup + 1) * maxVisible, totalPages);
+      setPage(targetPage);
     }
   };
 
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setPage(currentPage + 1);
+  const handleNextGroup = () => {
+    if ((pageGroup + 1) * maxVisible < totalPages) {
+      const nextGroup = pageGroup + 1;
+      const targetPage = nextGroup * maxVisible + 1;
+      setPage(targetPage);
     }
   };
 
@@ -132,8 +136,8 @@ function Friday() {
           <FridayPaginationWrapper>
             {totalPages > maxVisible && (
               <FridayPagnationArrowButton
-                onClick={handlePrevPage}
-                disabled={currentPage <= 1}
+                onClick={handlePrevGroup}
+                disabled={pageGroup === 0}
               >
                 〈
               </FridayPagnationArrowButton>
@@ -152,8 +156,8 @@ function Friday() {
 
             {totalPages > maxVisible && (
               <FridayPagnationArrowButton
-                onClick={handleNextPage}
-                disabled={totalPages === 0 || currentPage >= totalPages}
+                onClick={handleNextGroup}
+                disabled={(pageGroup + 1) * maxVisible >= totalPages}
               >
                 〉
               </FridayPagnationArrowButton>
