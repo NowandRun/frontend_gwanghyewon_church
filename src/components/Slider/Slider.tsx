@@ -41,7 +41,7 @@ export default function Slider({ data, title, onVideoClick }: ISLider) {
 
   const toggleLeaving = (value: boolean) => setLeaving(value);
   // 슬라이드 거리 계산
-  const slideDistance = sliderWidth * (windowWidth > 1300 ? 0.7 : 1) + 60;
+  const slideDistance = sliderWidth + 16;
 
   // row variants: custom으로 isRight 전달
   const rowVariants = {

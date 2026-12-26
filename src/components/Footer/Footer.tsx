@@ -72,34 +72,35 @@ const StyledFooterWrapper = styled.div`
   width: ${(props) => props.theme.headerWidth.default};
   height: 100%;
   ${({ theme }) => theme.media.tablet} {
-    width: ${(props) => props.theme.headerWidth.default};
-    padding: 0 2vw;
+    width: ${(props) => props.theme.headerWidth.responsive};
+    padding: 0 8vw;
   }
   ${({ theme }) => theme.media.mobile} {
     width: ${(props) => props.theme.headerWidth.responsive};
-    padding: 0 2vw;
+    padding: 0 6vw;
   }
 `;
 
 const FooterLogoWrapper = styled.div`
   flex: 1;
+  background-color: yellow;
 `;
 
 const FooterLogo = styled.img`
   width: 15vw; /* 원하면 2px 대신 원하는 값 */
   height: 100%;
   ${({ theme }) => theme.media.tablet} {
-    padding-right: 20px;
     width: 20vw;
   }
 `;
 
 const FooterMiddleWapper = styled.div`
-  flex: 5;
+  flex: 4;
   color: ${(props) => props.theme.textColor};
   display: flex;
   align-items: center;
   justify-content: center;
+  background-color: red;
 `;
 
 const FooterMiddleControl = styled.div`
@@ -121,6 +122,7 @@ const FooterMiddleTexttwo = styled.p`
 `;
 
 const FooterLastWapper = styled.div`
+  background-color: blue;
   flex: 1;
   display: flex;
   justify-content: center;

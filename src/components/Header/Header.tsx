@@ -50,7 +50,7 @@ function Header() {
   useEffect(() => {
     const handleResize = () => {
       const width = window.innerWidth;
-      setIsTablet(width < 1300); // 전체적인 레이아웃 변경 기준
+      setIsTablet(width < 1000); // 전체적인 레이아웃 변경 기준
       setIsMobile(width < 768); // 로고 흰색 고정 기준 (원하시는 해상도로 조절 가능)
     };
 
@@ -64,7 +64,7 @@ function Header() {
     const path = process.env.PUBLIC_URL + '/images/logo/';
 
     // 1순위: '진짜' 모바일(768px 미만)일 때는 무조건 흰색 로고
-    if (isMobile) {
+    if (isTablet || isMobile) {
       return `${path}new4.png`;
     }
 
@@ -364,9 +364,6 @@ const Logo = styled.div<{
         : (props) => props.theme.textColor};
   position: relative;
 
-  ${({ theme }) => theme.media.desktop} {
-    position: relative;
-  }
   ${({ theme }) => theme.media.tablet} {
     margin-left: 10px;
   }
