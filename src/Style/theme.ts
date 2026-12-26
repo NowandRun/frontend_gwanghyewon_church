@@ -47,8 +47,8 @@ export const lightTheme: DefaultTheme = {
     WebSubBannerSubTitle: 'linear-gradient(90deg, #497D74, #27445D)',
   },
   media: {
-    desktop: '@media (min-width: 1024px)',
-    tablet: '@media (max-width: 1023px)',
-    mobile: '@media (max-width: 480px)',
+    desktop: '@media (min-width: 1151px)',
+    tablet: '@media (max-width: 1150px)',
+    mobile: '@media (max-width: 800px)',
   },
 };

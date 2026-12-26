@@ -48,15 +48,21 @@ function Header() {
   // ✅ 화면 크기 감지 보강
   // ✅ 화면 크기 감지 로직 수정
   useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      setIsTablet(width < 1000); // 전체적인 레이아웃 변경 기준
-      setIsMobile(width < 768); // 로고 흰색 고정 기준 (원하시는 해상도로 조절 가능)
+    const tabletMq = window.matchMedia('(max-width: 1150px)');
+    const mobileMq = window.matchMedia('(max-width: 800px)');
+
+    const update = () => {
+      setIsTablet(tabletMq.matches);
+      setIsMobile(mobileMq.matches);
     };
 
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    update();
+    tabletMq.addEventListener('change', update);
+    mobileMq.addEventListener('change', update);
+    return () => {
+      tabletMq.removeEventListener('change', update);
+      mobileMq.removeEventListener('change', update);
+    };
   }, []);
 
   // ✅ 로고 이미지 경로 로직 수정

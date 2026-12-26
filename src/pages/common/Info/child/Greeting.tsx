@@ -32,11 +32,11 @@ function Greeting() {
         </GreetingImgTextWrapper>
       </GreetingImgWrapper>
       <GreetingMainTextWrapper>
-        <GreetingMainBordBigText>
-          {`할렐루야! 광혜원순복음교회를 찾아주신 여러분을 주님의 이름으로 진심으로 환영하고 축복합니다.`}
-        </GreetingMainBordBigText>
+        <GreetingMainBordBigText>{`할렐루야!`}</GreetingMainBordBigText>
         <GreetingMainBordSmallText>
-          {`저희 교회는 하나님의 사랑 안에서 지역 사회와 함께 성장하며,
+          {` 광혜원순복음교회를 찾아주신 여러분을 주님의 이름으로 진심으로 환영하고 축복합니다.
+
+          저희 교회는 하나님의 사랑 안에서 지역 사회와 함께 성장하며,
           예수 그리스도의 복음을 전하는 사명을 감당하고 있습니다.
           
           이곳에서 여러분은 따뜻한 영적 교제와 깊이 있는 말씀, 
@@ -140,7 +140,7 @@ const GreetingMainTextWrapper = styled.div`
 `;
 
 const GreetingMainBordBigText = styled.p`
-  font-size: 1.1vw;
+  font-size: 1.2vw;
   line-height: 1.8; /* ✅ 줄 간격 넉넉히 */
   color: #333;
   white-space: pre-line; /* ✅ \n 줄바꿈 적용 */
@@ -148,19 +148,19 @@ const GreetingMainBordBigText = styled.p`
     font-size: 1.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 3.5vw;
   }
 `;
 
 const GreetingMainBordSmallText = styled.p`
-  font-size: 1vw;
+  font-size: 1.1vw;
   margin-top: 1.5vw;
   white-space: pre-line; /* ✅ \n 줄바꿈 적용 */
   ${({ theme }) => theme.media.tablet} {
     font-size: 1.4vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 1.8vw;
+    font-size: 3vw;
   }
 `;
 
@@ -175,7 +175,7 @@ const GreetingAutorWrapper = styled.div`
 `;
 
 const GreetingAutorPosition = styled.p`
-  font-size: 1.3vw;
+  font-size: 1.5vw;
   color: #555;
   margin: 0;
   font-family: 'Noto Sans KR', sans-serif; /* 👉 깔끔한 한글 기본 */
@@ -184,7 +184,7 @@ const GreetingAutorPosition = styled.p`
     font-size: 1.7vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.1vw;
+    font-size: 3.5vw;
   }
 `;
 
@@ -203,6 +203,6 @@ const GreetingAutorName = styled.p`
     font-size: 2.4vw;
   }
   ${({ theme }) => theme.media.tablet} {
-    font-size: 3.2vw;
+    font-size: 4.2vw;
   }
 `;

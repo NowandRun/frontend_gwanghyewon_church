@@ -88,7 +88,8 @@ const SubPageNavWrapper = styled.nav`
     border: none;
     border-radius: 0;
     margin: 0;
-    padding: 0;
+    padding-top: 5vw;
+    padding-bottom: 8vw;
     left: 0;
   }
 `;
@@ -103,7 +104,6 @@ const SubPageNavTitleWrapper = styled.div`
   height: 3vw; /* 예: 60px 고정 */
   padding: 2vw 0;
   ${({ theme }) => theme.media.tablet} {
-    height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
   }
 `;
@@ -112,7 +112,7 @@ const SubPageNavTitle = styled.span`
   font-size: 1.5vw;
 
   ${({ theme }) => theme.media.tablet} {
-    font-size: 3vw;
+    font-size: 4vw;
   }
 `;
 const ChildLinkWrapper = styled.div`
@@ -132,7 +132,7 @@ const ChildLinkWrapper = styled.div`
 
   ${({ theme }) => theme.media.mobile} {
     padding-top: 0.5vw;
-    font-size: 2.3vw;
+    font-size: 2.6vw;
     flex-direction: row;
     align-items: center;
     justify-content: center;
@@ -142,6 +142,7 @@ const ChildLinkWrapper = styled.div`
     width: 100%; // ✅ 링크 영역 가로 꽉 채우기
     box-sizing: border-box;
     color: #444; // ✅ 기본/비활성 상태 색상을 확실히 고정
+
     text-decoration: none;
     transition:
       color 0s,
@@ -154,7 +155,8 @@ const ChildLinkWrapper = styled.div`
 
     ${({ theme }) => theme.media.mobile} {
       width: auto;
-      padding: 1.5vw;
+
+      padding: 2.2vw;
     }
 
     &.active {
