@@ -194,7 +194,11 @@ const GreetingAutorName = styled.p`
   margin: 0;
   color: #222;
   display: block;
-  font-family: 'Great Vibes', cursive; /* 👉 흘림체 느낌 */
+  font-family: 'ChosunGs', 'Song Myung', serif;
+  /* 글자가 안 뭉개지는 선에서 최대한 두껍게 */
+  -webkit-text-stroke: 0.8px #222;
+  /* 외곽선이 안쪽으로 깎이는 현상 방지 (최신 브라우저 지원) */
+  paint-order: stroke fill;
   ${({ theme }) => theme.media.tablet} {
     font-size: 2.4vw;
   }
