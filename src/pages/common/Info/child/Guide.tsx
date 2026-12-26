@@ -10,7 +10,7 @@ function Guide() {
       <GuideImgWrapper>
         <GuideImg
           src={process.env.PUBLIC_URL + '/images/SubPage/예배안내/251008-예배안내-image.jpg'}
-          alt="담임목사 인사말"
+          alt="예배안내"
         />
         <GuideImgTextWrapper>
           <GuideImgTextOne
@@ -100,12 +100,13 @@ function Guide() {
           <ServiceTable>
             <tbody>
               <tr>
-                <LeftCell rowSpan={2}>수요예배</LeftCell>
+                <LeftCell rowSpan={1}>수요예배</LeftCell>
                 <RightCell></RightCell>
                 <RightCell>저녁 07:30</RightCell>
                 <RightCell>3층 대예배실</RightCell>
               </tr>
               <tr>
+                <LeftCell rowSpan={2}>금요예배</LeftCell>
                 <RightCell></RightCell>
                 <RightCell>저녁 08:30</RightCell>
                 <RightCell>3층 대예배실</RightCell>
@@ -257,7 +258,6 @@ const GuideWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -267,15 +267,19 @@ const GuideWrapper = styled.div`
   }
 `;
 const GuideTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
     height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 
@@ -316,7 +320,7 @@ const GuideImgTextOne = styled(motion.span)`
     font-size: 3.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 3.7vw;
+    font-size: 5vw;
   }
 `;
 
@@ -328,7 +332,7 @@ const GuideImgTextTwo = styled(motion.span)`
     font-size: 2vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
   }
 `;
 
@@ -360,13 +364,16 @@ const ServiceHeader = styled.div`
     font-size: 1.9vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
   }
 `;
 
 const ServiceIcon = styled.span`
   font-size: 2vw;
   margin-right: 0.7vw;
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 3vw;
+  }
 `;
 
 const ServiceTable = styled.table`
@@ -403,12 +410,15 @@ const LeftCell = styled.td`
     font-size: 1.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 2.5vw;
   }
 `;
 
 const RightCell = styled.td`
   width: 25%;
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 2.4vw;
+  }
 `;
 
 const FacilityGrid = styled.div`
@@ -416,17 +426,9 @@ const FacilityGrid = styled.div`
   display: flex;
   flex-direction: column;
   margin-top: 2vw;
-
-  ${({ theme }) => theme.media.tablet} {
-  }
-
-  ${({ theme }) => theme.media.mobile} {
-  }
 `;
 
-const FacilityCard = styled.div`
-  background-color: #ffffff;
-`;
+const FacilityCard = styled.div``;
 
 const FacilityImg = styled.img`
   width: 100%;
@@ -443,13 +445,14 @@ const FacilityImg = styled.img`
 const FacilityTitle = styled.div`
   font-size: 1.5vw;
   font-weight: 700;
-  padding: 1vw 0;
+  padding: 3vw 0 1vw 0;
   color: #333;
   text-align: center;
   ${({ theme }) => theme.media.tablet} {
     font-size: 1.9vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.4vw;
+    font-size: 2.5vw;
+    padding: 5vw 0 1vw 0;
   }
 `;

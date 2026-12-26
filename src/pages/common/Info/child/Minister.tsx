@@ -4,7 +4,7 @@ import styled from 'styled-components';
 function Minister() {
   return (
     <MinisterWrapper>
-      <MinisterTitle>섬기시는분들</MinisterTitle>
+      <MinisterTitle>섬기시는 분들</MinisterTitle>
     </MinisterWrapper>
   );
 }
@@ -16,7 +16,6 @@ const MinisterWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -26,14 +25,18 @@ const MinisterWrapper = styled.div`
   }
 `;
 const MinisterTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
     height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;

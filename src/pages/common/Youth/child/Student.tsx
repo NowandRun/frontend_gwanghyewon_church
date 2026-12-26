@@ -10,24 +10,22 @@ function Students() {
         <StudentsBannerTitleOne>중·고등부</StudentsBannerTitleOne>
         <StudentsBannerTitleTwo>광혜원순복음 학생부</StudentsBannerTitleTwo>
       </StudentsBanner>
-
       <StudentsImageSection>
         <StudentsImage
           src={process.env.PUBLIC_URL + '/images/SubPage/Church-School/청소년부.JPG'}
-          alt="예배 안내 배경"
+          alt="예람청소년부 이미지"
         />
       </StudentsImageSection>
-
       <StudentsVisionContentWrapper>
-        <StudentsVisionTitle>Vision</StudentsVisionTitle>
+        <StudentsVisionTitle>
+          <StudentsVisionLabel>Vision</StudentsVisionLabel>
+          {` ‖ 말씀과 기도로 세상을 이기는 예수님의 제자`}
+        </StudentsVisionTitle>
         <StudentsVisionWrapper>
           <RiDoubleQuotesLWrapper>
             <RiDoubleQuotesL />
           </RiDoubleQuotesLWrapper>
           <StudentsVisionTextWrapper>
-            <StudentsVisionSubTitle>
-              말씀과 기도로 세상을 이기는 예수님의 제자
-            </StudentsVisionSubTitle>
             <StudentsVisionWordOne>
               너는 청년의 때에 너의 창조주를 기억하라 (전도서 12:1)
             </StudentsVisionWordOne>
@@ -115,7 +113,6 @@ const StudentsWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -126,15 +123,19 @@ const StudentsWrapper = styled.div`
 `;
 
 const StudentsTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
     height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 
@@ -144,6 +145,8 @@ const StudentsBanner = styled.div`
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  border: 1px solid #d0d0d0;
+  box-sizing: border-box;
 `;
 
 const StudentsImageSection = styled.div`
@@ -153,7 +156,7 @@ const StudentsImageSection = styled.div`
   overflow: hidden;
   border-radius: 1vw;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-
+  margin-top: 4vw;
   ${({ theme }) => theme.media.tablet} {
     height: 35vw;
   }
@@ -171,28 +174,28 @@ const StudentsImage = styled.img`
 `;
 
 const StudentsBannerTitleOne = styled.p`
-  font-size: 2vw;
-  font-weight: 900;
-  ${({ theme }) => theme.media.tablet} {
-    font-size: 2.4vw;
-  }
-  ${({ theme }) => theme.media.mobile} {
-    font-size: 2.8vw;
-  }
-`;
-
-const StudentsBannerTitleTwo = styled.p`
   font-size: 2.5vw;
+  font-weight: 900;
   ${({ theme }) => theme.media.tablet} {
     font-size: 3.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 3.7vw;
+    font-size: 5vw;
+  }
+`;
+
+const StudentsBannerTitleTwo = styled.p`
+  font-size: 2vw;
+  ${({ theme }) => theme.media.tablet} {
+    font-size: 2.4vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 4vw;
   }
 `;
 
 const StudentsVisionContentWrapper = styled.div`
-  margin: 8vw 0;
+  margin-top: 8vw;
 `;
 
 const StudentsVisionWrapper = styled.div`
@@ -200,17 +203,17 @@ const StudentsVisionWrapper = styled.div`
   justify-content: center;
   align-items: center;
   gap: 1vw;
-  margin-top: 1vw;
+  margin: 5vw 0;
 `;
 
 const RiDoubleQuotesLWrapper = styled.div`
   font-size: 2vw;
   color: rgba(128, 128, 128, 0.6); /* 회색 + 60% 불투명 */
   ${({ theme }) => theme.media.tablet} {
-    font-size: 2.5vw;
+    font-size: 3vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.8vw;
+    font-size: 4vw;
   }
 `;
 
@@ -218,21 +221,21 @@ const RiDoubleQuotesRWrapper = styled.div`
   font-size: 2vw;
   color: rgba(128, 128, 128, 0.6);
   ${({ theme }) => theme.media.tablet} {
-    font-size: 2.5vw;
+    font-size: 3vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.8vw;
+    font-size: 4vw;
   }
 `;
 
 const StudentsVisionTextWrapper = styled.div`
-  text-align: center;
   font-size: 1.2vw;
+  text-align: center;
   ${({ theme }) => theme.media.tablet} {
-    font-size: 1.5vw;
+    font-size: 2vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 3vw;
   }
 `;
 
@@ -244,11 +247,14 @@ const StudentsVisionTitle = styled.p`
     font-size: 1.9vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
   }
 `;
 
-const StudentsVisionSubTitle = styled.p``;
+const StudentsVisionLabel = styled.span`
+  font-size: 1.15em; /* 부모(1.8vw) 대비 살짝 키움 */
+  letter-spacing: 0.04em;
+`;
 
 const StudentsVisionWordOne = styled.p`
   font-style: italic;
@@ -267,7 +273,7 @@ const StudentsEducationTitle = styled.p`
     font-size: 1.9vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
   }
 `;
 
@@ -275,12 +281,13 @@ const StudentsEducationTableWrapper = styled.table`
   border-collapse: collapse;
   width: 100%;
   font-size: 1.1rem;
+  margin-top: 2vw;
 `;
 
 const StudentsEducationTableTBody = styled.tbody``;
 
 const StudentsEducationTableCell = styled.td`
-  width: 5%;
+  width: 48px;
   font-weight: 800;
   font-size: 1.2vw; /* 번호와 제목 크기 맞춤 */
   vertical-align: top;
@@ -289,7 +296,7 @@ const StudentsEducationTableCell = styled.td`
     font-size: 1.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 2.6vw;
   }
 `;
 
@@ -304,7 +311,7 @@ const StudentsEducationSubTitle = styled.td`
     font-size: 1.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 2.6vw;
   }
 `;
 
@@ -315,7 +322,7 @@ const StudentsEducationSubText = styled.td`
     font-size: 1.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2vw;
+    font-size: 2.6vw;
   }
 `;
 

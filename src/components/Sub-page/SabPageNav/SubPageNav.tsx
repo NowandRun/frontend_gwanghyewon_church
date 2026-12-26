@@ -109,10 +109,14 @@ const SubPageNavTitleWrapper = styled.div`
 `;
 
 const SubPageNavTitle = styled.span`
-  font-size: 1.5vw;
+  font-size: 2vw;
 
   ${({ theme }) => theme.media.tablet} {
     font-size: 4vw;
+  }
+
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
   }
 `;
 const ChildLinkWrapper = styled.div`

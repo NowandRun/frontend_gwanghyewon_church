@@ -24,7 +24,7 @@ export const menuItems = [
       },
       {
         path: 'minister',
-        label: '섬기는분들',
+        label: '섬기는 분들',
       },
       {
         path: 'guide',

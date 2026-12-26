@@ -57,11 +57,13 @@ const StyledFooter = styled.footer`
   height: 12vw;
   width: 100%;
   background-color: ${(props) => props.theme.cardBgColor};
+  margin-top: 10vw;
   ${({ theme }) => theme.media.tablet} {
     height: 120px;
   }
   ${({ theme }) => theme.media.mobile} {
     height: 80px;
+    margin-top: 12vw;
   }
 `;
 

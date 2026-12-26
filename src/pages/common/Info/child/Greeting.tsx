@@ -66,7 +66,6 @@ const GreetingWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -77,9 +76,9 @@ const GreetingWrapper = styled.div`
 `;
 
 const GreetingTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
@@ -140,7 +139,7 @@ const GreetingImgTextTwo = styled(motion.span)`
 `;
 
 const GreetingMainTextWrapper = styled.div`
-  margin: 4vw 0 5vw 0;
+  margin-top: 5vw;
 `;
 
 const GreetingMainBordBigText = styled.p`
@@ -175,6 +174,10 @@ const GreetingAutorWrapper = styled.div`
   align-items: flex-end; /* 👉 오른쪽 정렬 */
   justify-content: flex-end;
   gap: 0.5vw;
+
+  ${({ theme }) => theme.media.mobile} {
+    margin-top: 8vw;
+  }
 `;
 
 const GreetingAutorPosition = styled.p`
