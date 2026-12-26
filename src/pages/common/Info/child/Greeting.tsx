@@ -165,8 +165,7 @@ const GreetingMainBordSmallText = styled.p`
 `;
 
 const GreetingAutorWrapper = styled.div`
-  margin-top: 3vw;
-  margin-right: 3vw;
+  margin: 4vw 3vw 3vw 0;
   display: flex;
   flex-direction: row;
   align-items: flex-end; /* 👉 오른쪽 정렬 */
