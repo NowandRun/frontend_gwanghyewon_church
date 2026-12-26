@@ -284,12 +284,13 @@ const LeftWrapper = styled.div`
 
 const Logoimage = styled.img<{ isMobile: boolean }>`
   width: 16vw; /* 원하면 2px 대신 원하는 값 */
-  ${({ isMobile }) => isMobile && 'width: 240px !important;'}
+
   height: auto;
   display: block;
   ${({ theme }) => theme.media.tablet} {
-    width: 240px;
+    width: 280px; /* 원하면 2px 대신 원하는 값 */
   }
+  ${({ isMobile }) => isMobile && 'width: 240px !important;'}
 `;
 
 const CenterWrapper = styled.div`
@@ -382,9 +383,9 @@ const SubPageItem = styled.div<{
   align-items: center;
   height: 100%; /* 부모 HeaderWrapper의 높이를 꽉 채움 */
   position: relative; /* Positionbar의 기준점 */
-  
+
   /* ✅ 핵심: 이 영역 밖에서(y축 아래에서) 올라오는 모든 모션을 차단 */
-  overflow: hidden; 
+  overflow: hidden;
   padding: 0 1vw; /* 좌우 여백 */
 
   color: ${({ isHovered, isSitemapOpen, isScrolled }) =>
@@ -402,7 +403,7 @@ const Positionbar = styled(motion.div)<PositionbarProps>`
   width: 100%;
   height: 3px; /* 바 두께 (원하시는 대로 조절) */
   background-color: ${(props) => props.theme.cardBgColor};
-  
+
   /* 만약 페이지 이동 시에도 살짝의 떨림이 있다면 아래 transition 추가 */
   /* transition: { layout: { duration: 0.3 } } */
 `;
@@ -460,7 +461,7 @@ const SitemapWrapper = styled.div`
 const SubHeaderPage = styled.span`
   font-size: 1vw;
   font-weight: 550;
-  margin-bottom : 10px;
+  margin-bottom: 10px;
 `;
 
 const SubheadingWrapper = styled.div`

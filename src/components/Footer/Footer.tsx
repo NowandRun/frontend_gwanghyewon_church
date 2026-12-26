@@ -61,7 +61,7 @@ const StyledFooter = styled.footer`
     height: 120px;
   }
   ${({ theme }) => theme.media.mobile} {
-    height: 90px;
+    height: 80px;
   }
 `;
 
@@ -72,10 +72,10 @@ const StyledFooterWrapper = styled.div`
   width: ${(props) => props.theme.headerWidth.default};
   height: 100%;
   ${({ theme }) => theme.media.tablet} {
-    width: 80vw;
+    width: ${(props) => props.theme.headerWidth.default};
     padding: 0 2vw;
   }
-  ${({ theme }) => theme.media.tablet} {
+  ${({ theme }) => theme.media.mobile} {
     width: ${(props) => props.theme.headerWidth.responsive};
     padding: 0 2vw;
   }
@@ -86,16 +86,16 @@ const FooterLogoWrapper = styled.div`
 `;
 
 const FooterLogo = styled.img`
-  width: 12vw; /* 원하면 2px 대신 원하는 값 */
+  width: 15vw; /* 원하면 2px 대신 원하는 값 */
   height: 100%;
   ${({ theme }) => theme.media.tablet} {
     padding-right: 20px;
-    width: 120px;
+    width: 20vw;
   }
 `;
 
 const FooterMiddleWapper = styled.div`
-  flex: 3;
+  flex: 5;
   color: ${(props) => props.theme.textColor};
   display: flex;
   align-items: center;
@@ -103,12 +103,12 @@ const FooterMiddleWapper = styled.div`
 `;
 
 const FooterMiddleControl = styled.div`
-  font-size: 1vw;
+  font-size: 1.2vw;
   ${({ theme }) => theme.media.tablet} {
-    font-size: 10px;
+    font-size: 1.4vw;
   }
   ${({ theme }) => theme.media.tablet} {
-    font-size: 1.2vw;
+    font-size: 1.4vw;
   }
 `;
 
