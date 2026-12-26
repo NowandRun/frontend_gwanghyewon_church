@@ -136,7 +136,7 @@ const GreetingImgTextTwo = styled(motion.span)`
 `;
 
 const GreetingMainTextWrapper = styled.div`
-  margin-top: 2vw;
+  margin: 4vw 0 5vw 0;
 `;
 
 const GreetingMainBordBigText = styled.p`
@@ -154,7 +154,7 @@ const GreetingMainBordBigText = styled.p`
 
 const GreetingMainBordSmallText = styled.p`
   font-size: 1.1vw;
-  margin-top: 1.5vw;
+  margin-top: 2vw;
   white-space: pre-line; /* ✅ \n 줄바꿈 적용 */
   ${({ theme }) => theme.media.tablet} {
     font-size: 1.4vw;
@@ -165,7 +165,7 @@ const GreetingMainBordSmallText = styled.p`
 `;
 
 const GreetingAutorWrapper = styled.div`
-  margin: 4vw 3vw 3vw 0;
+  margin: 5vw 3vw 0 0;
   display: flex;
   flex-direction: row;
   align-items: flex-end; /* 👉 오른쪽 정렬 */
