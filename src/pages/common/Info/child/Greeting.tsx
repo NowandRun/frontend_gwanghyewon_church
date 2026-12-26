@@ -87,6 +87,10 @@ const GreetingTitle = styled.div`
     padding: 3vw 0;
     font-size: 3vw;
   }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
+  }
 `;
 
 const GreetingImgWrapper = styled.div`
@@ -119,7 +123,7 @@ const GreetingImgTextOne = styled(motion.span)`
     font-size: 2vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
   }
 `;
 
@@ -131,7 +135,7 @@ const GreetingImgTextTwo = styled(motion.span)`
     font-size: 3.5vw;
   }
   ${({ theme }) => theme.media.mobile} {
-    font-size: 3.7vw;
+    font-size: 5vw;
   }
 `;
 
