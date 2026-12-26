@@ -83,7 +83,6 @@ const StyledFooterWrapper = styled.div`
 
 const FooterLogoWrapper = styled.div`
   flex: 1;
-  background-color: yellow;
 `;
 
 const FooterLogo = styled.img`
@@ -100,7 +99,6 @@ const FooterMiddleWapper = styled.div`
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: red;
 `;
 
 const FooterMiddleControl = styled.div`
@@ -122,7 +120,6 @@ const FooterMiddleTexttwo = styled.p`
 `;
 
 const FooterLastWapper = styled.div`
-  background-color: blue;
   flex: 1;
   display: flex;
   justify-content: center;
