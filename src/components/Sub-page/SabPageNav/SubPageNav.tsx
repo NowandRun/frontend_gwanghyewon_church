@@ -6,48 +6,62 @@ import { PushPinIcon as PushPin } from '@phosphor-icons/react/dist/ssr';
 import { motion } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
 
+const normalizePath = (path: string) => path.replace(/\/+$/, '') || '/';
+
 const SubPageNav = () => {
   const location = useLocation();
-  const currentPath = location.pathname.split('/')[1]; // 첫 번째 경로 segment
-  const subPath = location.pathname.split('/')[2] || '';
+  const segments = location.pathname.split('/').filter(Boolean);
+  const currentPath = segments[0] || '';
+  const subPath = segments[1] || '';
 
   const currentMenu = menuItems.find((item) => item.path === currentPath);
   const currentChild = currentMenu?.children.find((child) => child.path === subPath);
 
-  if (!currentMenu) return null; // 현재 path가 메뉴에 없으면 아무것도 렌더링 안함
+  if (!currentMenu) return null;
 
   const pageTitle = currentChild
     ? `${currentChild.label} | ${currentMenu.label} | 광혜원순복음교회`
     : `${currentMenu.label} | 광혜원순복음교회`;
+
+  const normalizedPathname = normalizePath(location.pathname);
 
   return (
     <SubPageNavWrapper>
       <Helmet>
         <title>{pageTitle}</title>
       </Helmet>
+
       <SubPageNavTitleWrapper>
         <SubPageNavTitle>{currentMenu.label}</SubPageNavTitle>
       </SubPageNavTitleWrapper>
+
       <ChildLinkWrapper>
-        {currentMenu.children.map((child, index) => (
-          <MotionNavLink
-            key={child.path || 'root'}
-            custom={index}
-            variants={linkVariants}
-            initial="hidden"
-            animate="visible"
-          >
-            <NavLink
-              to={`/${currentMenu.path}${child.path ? `/${child.path}` : ''}`}
-              end={child.path === ''}
-              className={({ isActive }) => (isActive ? 'active' : '')}
-              onClick={() => window.scrollTo(0, 0)}
+        {currentMenu.children.map((child, index) => {
+          const targetPath = `/${currentMenu.path}${child.path ? `/${child.path}` : ''}`;
+          const normalizedTarget = normalizePath(targetPath);
+
+          return (
+            <MotionNavLink
+              key={child.path || 'root'}
+              custom={index}
+              variants={linkVariants}
+              initial="hidden"
+              animate="visible"
             >
-              <StyledPushPinIcon />
-              {child.label}
-            </NavLink>
-          </MotionNavLink>
-        ))}
+              <NavLink
+                to={targetPath}
+                end={child.path === ''}
+                className={({ isActive }) =>
+                  isActive || normalizedPathname === normalizedTarget ? 'active' : ''
+                }
+                onClick={() => window.scrollTo(0, 0)}
+              >
+                <StyledPushPinIcon />
+                {child.label}
+              </NavLink>
+            </MotionNavLink>
+          );
+        })}
       </ChildLinkWrapper>
     </SubPageNavWrapper>
   );
@@ -127,7 +141,7 @@ const ChildLinkWrapper = styled.div`
   font-weight: 500;
   width: 100%;
   padding: 1rem;
-  box-sizing: border-box; // 패딩 포함 가로 100% 계산
+  box-sizing: border-box;
 
   ${({ theme }) => theme.media.tablet} {
     font-size: 2vw;
@@ -143,14 +157,11 @@ const ChildLinkWrapper = styled.div`
   }
 
   a {
-    width: 100%; // ✅ 링크 영역 가로 꽉 채우기
+    width: 100%;
     box-sizing: border-box;
-    color: #444; // ✅ 기본/비활성 상태 색상을 확실히 고정
-
+    color: #444;
     text-decoration: none;
-    transition:
-      color 0s,
-      background-color 0s !important;
+    transition: none;
     padding: 0.5rem 0.75rem;
     border-radius: 5px;
     display: flex;
@@ -159,17 +170,19 @@ const ChildLinkWrapper = styled.div`
 
     ${({ theme }) => theme.media.mobile} {
       width: auto;
-
       padding: 2.2vw;
     }
 
-    &.active {
-      background-color: ${(props) => props.theme.cardBgColor};
+    &.active,
+    &[aria-current='page'] {
+      background-color: ${({ theme }) => theme.cardBgColor || '#2f4f75'};
       color: #fff;
+      font-weight: 600;
     }
 
-    &:hover:not(.active) {
-      background: ${({ theme }) => theme.cardBgColor}33;
+    &:hover:not(.active):not([aria-current='page']) {
+      background: ${({ theme }) =>
+        theme.cardBgColor ? `${theme.cardBgColor}33` : 'rgba(0, 0, 0, 0.08)'};
       color: #444;
     }
   }

@@ -54,20 +54,20 @@ const VideoDetailWrapper = styled.div`
   }
 `;
 
-const VideoDetailTitle = styled.h2`
-  margin: 1.5rem 0 1rem;
-  font-size: clamp(1.25rem, 1.8vw, 2rem);
-  line-height: 1.35;
-  font-weight: 700;
-
+const VideoDetailTitle = styled.div`
+  font-size: 2vw;
+  height: 3vw;
+  padding: 2vw 0 3vw 0;
+  display: flex;
+  align-items: center;
   ${({ theme }) => theme.media.tablet} {
-    margin: 1rem 0 0.75rem;
-    font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+    height: 4vw; /* 예: 60px 고정 */
+    padding: 3vw 0;
+    font-size: 3vw;
   }
-
   ${({ theme }) => theme.media.mobile} {
-    margin: 0.75rem 0 0.5rem;
-    font-size: 1.15rem;
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 
@@ -97,18 +97,18 @@ const ResponsiveIframe = styled.iframe`
 
 const VideoDetailText = styled.p`
   margin-top: 1rem;
-  font-size: clamp(1rem, 1.25vw, 1.35rem);
+  font-size: clamp(1.5rem, 1.25vw, 1.35rem);
   line-height: 1.5;
   font-weight: 600;
   word-break: keep-all;
 
   ${({ theme }) => theme.media.tablet} {
-    font-size: 1.05rem;
+    font-size: 1.3rem;
   }
 
   ${({ theme }) => theme.media.mobile} {
     margin-top: 0.75rem;
-    font-size: 0.95rem;
+    font-size: 1rem;
   }
 `;
 
