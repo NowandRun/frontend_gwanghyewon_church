@@ -258,9 +258,7 @@ const ElementaryEducationTableCell = styled.td`
   }
 `;
 
-const ElementaryEducationEmptyCell = styled.td`
-  width: 5%; /* 번호 셀 자리 비움 */
-`;
+const ElementaryEducationEmptyCell = styled.td``;
 
 const ElementaryEducationSubTitle = styled.td`
   font-weight: 800; /* 번호와 비슷하게 굵게 */

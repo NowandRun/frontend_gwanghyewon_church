@@ -8,19 +8,23 @@ function VideoDetail() {
 
   return (
     <VideoDetailWrapper>
-      <VideoDetailTitle>{sectionName}</VideoDetailTitle>
+      {sectionName && <VideoDetailTitle>{sectionName}</VideoDetailTitle>}
+
       {video ? (
         <>
-          <ResponsiveIframe
-            src={`https://www.youtube.com/embed/${video.videoId}?autoplay=1`}
-            title={video.snippet.title}
-            allow="autoplay; encrypted-media"
-            allowFullScreen
-          />
-          <VideoDetailText>{video.snippet.title}</VideoDetailText>
+          <PlayerContainer>
+            <ResponsiveIframe
+              key={video.videoId}
+              src={`https://www.youtube.com/embed/${video.videoId}?autoplay=1`}
+              title={video.snippet?.title || '유튜브 영상'}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          </PlayerContainer>
+          <VideoDetailText>{video.snippet?.title}</VideoDetailText>
         </>
       ) : (
-        <p>해당 영상을 불러올 수 없습니다.</p>
+        <EmptyMessage>해당 영상을 불러올 수 없습니다.</EmptyMessage>
       )}
     </VideoDetailWrapper>
   );
@@ -30,53 +34,86 @@ export default VideoDetail;
 
 const VideoDetailWrapper = styled.div`
   width: 100%;
+  max-width: 1200px;
+  margin: 0 auto 6rem;
+  padding: 0 1.25rem;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  margin-bottom: 8vw;
+
   ${({ theme }) => theme.media.tablet} {
-    margin-top: 2vw;
+    margin-top: 1rem;
+    margin-bottom: 4rem;
+    padding: 0 1rem;
   }
+
   ${({ theme }) => theme.media.mobile} {
-    position: static;
+    margin-top: 0.75rem;
+    margin-bottom: 3rem;
+    padding: 0 0.75rem;
   }
 `;
 
-const VideoDetailTitle = styled.div`
-  font-size: 1.5vw;
-  height: 3vw;
-  padding: 2vw 0;
-  display: flex;
-  align-items: center;
+const VideoDetailTitle = styled.h2`
+  margin: 1.5rem 0 1rem;
+  font-size: clamp(1.25rem, 1.8vw, 2rem);
+  line-height: 1.35;
+  font-weight: 700;
+
   ${({ theme }) => theme.media.tablet} {
-    height: 4vw; /* 예: 60px 고정 */
-    padding: 3vw 0;
-    font-size: 3vw;
+    margin: 1rem 0 0.75rem;
+    font-size: clamp(1.15rem, 2.4vw, 1.6rem);
+  }
+
+  ${({ theme }) => theme.media.mobile} {
+    margin: 0.75rem 0 0.5rem;
+    font-size: 1.15rem;
+  }
+`;
+
+/* 16:9 비율을 모든 기기에서 안정적으로 유지하는 래퍼 */
+const PlayerContainer = styled.div`
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+
+  /* 구형 브라우저 fallback */
+  @supports not (aspect-ratio: 16 / 9) {
+    height: 0;
+    padding-bottom: 56.25%;
   }
 `;
 
 const ResponsiveIframe = styled.iframe`
+  position: absolute;
+  inset: 0;
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9; /* 유튜브 기본 비율 */
-  border: none;
-  border-radius: 10px;
-  margin: 1rem 0;
-
-  ${({ theme }) => theme.media.mobile} {
-    aspect-ratio: auto; /* 필요 시 모바일에 맞게 조정 가능 */
-  }
+  height: 100%;
+  border: 0;
 `;
 
 const VideoDetailText = styled.p`
-  font-size: 1.1vw;
+  margin-top: 1rem;
+  font-size: clamp(1rem, 1.25vw, 1.35rem);
+  line-height: 1.5;
   font-weight: 600;
+  word-break: keep-all;
 
   ${({ theme }) => theme.media.tablet} {
-    font-size: 1.4vw;
+    font-size: 1.05rem;
   }
 
   ${({ theme }) => theme.media.mobile} {
-    font-size: 1.8vw;
+    margin-top: 0.75rem;
+    font-size: 0.95rem;
   }
+`;
+
+const EmptyMessage = styled.p`
+  padding: 3rem 0;
+  text-align: center;
+  font-size: 1rem;
 `;

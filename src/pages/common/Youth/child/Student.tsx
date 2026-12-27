@@ -26,13 +26,11 @@ function Students() {
             <RiDoubleQuotesL />
           </RiDoubleQuotesLWrapper>
           <StudentsVisionTextWrapper>
-            <StudentsVisionWordOne>
-              너는 청년의 때에 너의 창조주를 기억하라 (전도서 12:1)
-            </StudentsVisionWordOne>
-            <StudentsVisionWordTwo>
+            <StudentsVisionWord>
+              {`너는 청년의 때에 너의 창조주를 기억하라 (전도서 12:1)
               내가 청년 시절에 주께 범죄하지 아니하려 하여 주의 말씀을 내 마음에 두었나이다
-              (시편119:11)
-            </StudentsVisionWordTwo>
+              (시편119:11)`}
+            </StudentsVisionWord>
           </StudentsVisionTextWrapper>
           <RiDoubleQuotesRWrapper>
             <RiDoubleQuotesR />
@@ -256,12 +254,9 @@ const StudentsVisionLabel = styled.span`
   letter-spacing: 0.04em;
 `;
 
-const StudentsVisionWordOne = styled.p`
+const StudentsVisionWord = styled.p`
   font-style: italic;
-`;
-
-const StudentsVisionWordTwo = styled.p`
-  font-style: italic;
+  white-space: pre-line; /* ✅ \n 줄바꿈 적용 */
 `;
 
 const StudentsEducationContentWrapper = styled.div``;
@@ -300,9 +295,7 @@ const StudentsEducationTableCell = styled.td`
   }
 `;
 
-const StudentsEducationEmptyCell = styled.td`
-  width: 5%; /* 번호 셀 자리 비움 */
-`;
+const StudentsEducationEmptyCell = styled.td``;
 
 const StudentsEducationSubTitle = styled.td`
   font-weight: 800; /* 번호와 비슷하게 굵게 */
