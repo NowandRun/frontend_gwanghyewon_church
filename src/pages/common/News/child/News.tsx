@@ -867,11 +867,6 @@ const Container = styled.div`
   margin: 0 auto;
 `;
 
-const TidingsWrapper = styled.div`
-  margin-bottom: 50px;
-  padding-top: 40px;
-`;
-
 const TidingsTitle = styled.div`
   font-size: 2vw;
   height: 3vw;
