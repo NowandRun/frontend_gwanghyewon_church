@@ -56,7 +56,6 @@ const NewPeopleWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -66,15 +65,19 @@ const NewPeopleWrapper = styled.div`
 `;
 
 const NewPeopleTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
-    height: 4vw;
+    height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 
@@ -82,10 +85,11 @@ const NewPeopleTitle = styled.div`
 const NewPeopleTableWrapper = styled.div`
   display: flex;
   flex-direction: column;
-
+  width: 100%;
   border-top: 1px solid #e5e5e5;
+
   ${({ theme }) => theme.media.mobile} {
-    align-items: center;
+    align-items: stretch; /* ✅ 행이 가로 100%를 채우도록 변경 */
   }
 `;
 
@@ -95,6 +99,8 @@ const NewPeopleTableRow = styled.div`
   gap: 2vw;
   padding: 2vw 0;
   border-bottom: 1px solid #e5e5e5;
+  width: 100%;
+  box-sizing: border-box;
 
   ${({ theme }) => theme.media.tablet} {
     padding: 3vw 0;
@@ -103,15 +109,16 @@ const NewPeopleTableRow = styled.div`
 
   ${({ theme }) => theme.media.mobile} {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 1rem;
+    padding: 6vw 0;
   }
 `;
 
 const NewPeopleIconBoxWrapper = styled.div`
   ${({ theme }) => theme.media.mobile} {
     display: flex;
-    justify-content: center; /* ✅ 중앙 정렬 */
+    justify-content: center;
     align-items: center;
     width: 100%;
   }
@@ -137,8 +144,9 @@ const NewPeopleContentBox = styled.div`
   display: flex;
   flex-direction: column;
   flex: 1;
-  border-left: 1px solid transparent; /* 👈 아이콘 오른쪽 선 투명 처리 */
-  padding-left: 0; /* 기본 padding 제거 */
+  width: 100%;
+  border-left: 1px solid transparent;
+  padding-left: 0;
 `;
 
 const NewPeopleStepTitleWrapper = styled.div`
@@ -171,5 +179,6 @@ const NewPeopleStepDescription = styled.p`
 
   ${({ theme }) => theme.media.mobile} {
     font-size: 2.6vw;
+    text-align: center;
   }
 `;

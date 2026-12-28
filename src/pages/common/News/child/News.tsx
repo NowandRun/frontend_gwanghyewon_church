@@ -3,8 +3,10 @@ import { useQuery } from '@apollo/client';
 import { createPortal } from 'react-dom';
 import styled from 'styled-components';
 import dayjs from 'dayjs';
-import { FIND_ALL_CHURCH_INFORMATION_BOARD_QUERY, FIND_CHURCH_INFORMATION_BOARD_BY_ID_QUERY } from '../../../../types/grapql_call';
-
+import {
+  FIND_ALL_CHURCH_INFORMATION_BOARD_QUERY,
+  FIND_CHURCH_INFORMATION_BOARD_BY_ID_QUERY,
+} from '../../../../types/grapql_call';
 
 /* -------------------------------------------------------------------------- */
 /* ImageModal                                 */
@@ -360,17 +362,7 @@ function News() {
 
   return (
     <Container>
-      <TidingsWrapper>
-        <TidingsTitle
-          onClick={() => {
-            setSelectedId(null);
-            resetSearch();
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          교회소식
-        </TidingsTitle>
-      </TidingsWrapper>
+      <TidingsTitle>교회소식</TidingsTitle>
 
       {/* --- 상단: 상세 페이지 섹션 --- */}
       {selectedId && (
@@ -413,8 +405,10 @@ function News() {
                     <DropdownList>
                       {boardResult.fileUrls.map((url: string, index: number) => {
                         // 1. URL에서 파일명만 추출 및 디코딩
-                        const rawFileName = decodeURIComponent(url.split('/').pop() || `첨부파일_${index + 1}`);
-                        
+                        const rawFileName = decodeURIComponent(
+                          url.split('/').pop() || `첨부파일_${index + 1}`,
+                        );
+
                         // 2. 정규표현식을 사용하여 앞부분의 UUID/타임스탬프 패턴 제거
                         // 패턴: 숫자 또는 문자열 뒤에 언더바(_)가 오는 구조를 제거 (예: 1713123456789_파일명.pdf -> 파일명.pdf)
                         const fileName = rawFileName.replace(/^[a-f0-9-]{36}_|^[0-9]{10,15}_/, '');
@@ -466,7 +460,8 @@ function News() {
                       </ImageBlock>
                     );
                   }
-                   if (block.type === 'VIDEO') return (
+                  if (block.type === 'VIDEO')
+                    return (
                       <VideoWrapper key={block.id}>
                         <iframe
                           src={block.url}
@@ -879,9 +874,21 @@ const TidingsWrapper = styled.div`
   padding-top: 40px;
 `;
 
-const TidingsTitle = styled.h2`
-  font-size: 2.5rem;
-  font-weight: bold;
+const TidingsTitle = styled.div`
+  font-size: 2vw;
+  height: 3vw;
+  padding: 2vw 0 3vw 0;
+  display: flex;
+  align-items: center;
+  ${({ theme }) => theme.media.tablet} {
+    height: 4vw; /* 예: 60px 고정 */
+    padding: 3vw 0;
+    font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
+  }
 `;
 
 const TableRow = styled.tr<{ $isActive?: boolean; $isNotice?: boolean }>`
@@ -1240,6 +1247,9 @@ const VideoWrapper = styled.div`
   overflow: hidden;
   iframe {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
   }
 `;

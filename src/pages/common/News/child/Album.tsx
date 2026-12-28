@@ -4,7 +4,10 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom';
 
 import styled from 'styled-components';
-import { FIND_ALL_CHURCH_ALBUM_BOARD_QUERY, FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY } from '../../../../types/grapql_call';
+import {
+  FIND_ALL_CHURCH_ALBUM_BOARD_QUERY,
+  FIND_CHURCH_ALBUM_BOARD_BY_ID_QUERY,
+} from '../../../../types/grapql_call';
 
 function ImageModal({
   images,
@@ -329,15 +332,7 @@ function Album() {
   return (
     <Container>
       <TidingsWrapper>
-        <TidingsTitle
-          onClick={() => {
-            setSelectedId(null);
-            setPage(1);
-          }}
-          style={{ cursor: 'pointer' }}
-        >
-          교우동정
-        </TidingsTitle>
+        <TidingsTitle>교우동정</TidingsTitle>
       </TidingsWrapper>
 
       {/* --- 상단: 상세 페이지 섹션 (아이디가 있을 때만 출력) --- */}
@@ -396,7 +391,8 @@ function Album() {
                         </ImageBlock>
                       );
                     }
-                    if (block.type === 'VIDEO') return (
+                    if (block.type === 'VIDEO')
+                      return (
                         <VideoWrapper key={block.id}>
                           <iframe
                             src={block.url}
@@ -815,9 +811,21 @@ const TidingsWrapper = styled.div`
   margin-bottom: 50px;
 `;
 
-const TidingsTitle = styled.h2`
-  font-size: 2.5vw;
-  font-weight: bold;
+const TidingsTitle = styled.div`
+  font-size: 2vw;
+  height: 3vw;
+  padding: 2vw 0 3vw 0;
+  display: flex;
+  align-items: center;
+  ${({ theme }) => theme.media.tablet} {
+    height: 4vw; /* 예: 60px 고정 */
+    padding: 3vw 0;
+    font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
+  }
 `;
 
 const PostGrid = styled.div`
@@ -1035,6 +1043,9 @@ const VideoWrapper = styled.div`
   overflow: hidden;
   iframe {
     position: absolute;
-    top: 0; left: 0; width: 100%; height: 100%;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
   }
 `;

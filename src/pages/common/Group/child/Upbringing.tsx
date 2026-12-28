@@ -5,7 +5,7 @@ function Upbringing() {
   const rows = [
     {
       number: '1',
-      text: '새가족 담당자가 교회에 적응할 수 있도록 도움을 드리며 3주간의 새가족 양육교육을 담임목사님으로 부터 받습니다.\n(초신자나 기신자 모두 포함)',
+      text: '새가족 담당자가 교회에 적응할 수 있도록 도움을 드리며\n3주간의 새가족 양육교육을 담임목사님으로 부터 받습니다.\n(초신자나 기신자 모두 포함)',
     },
     {
       number: '2',
@@ -38,7 +38,6 @@ const UpbringingWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -48,15 +47,19 @@ const UpbringingWrapper = styled.div`
 `;
 
 const UpbringingTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
     height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 

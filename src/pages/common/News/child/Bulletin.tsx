@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import dayjs from 'dayjs';
 import { FIND_ALL_CHURCH_BULLETIN_BOARD_QUERY } from '../../../../types/grapql_call';
 
-
 pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
 function Bulletin() {
@@ -177,11 +176,13 @@ function Bulletin() {
 
       // 1. URL에서 파일명만 추출
       const fullName = decodeURIComponent(pdfUrl.split('/').pop() || '주보 파일');
-      
+
       // 2. UUID 패턴 제거 (일반적인 UUID v4 + 구분자 패턴 제거)
       // 예: "550e8400-e29b-41d4-a716-446655440000_파일명.pdf" -> "파일명.pdf"
       // 서버 저장 방식에 따라 구분자('_' 또는 '-')를 확인하여 정규식을 조정하세요.
-      const fileNameWithoutUUID = fullName.includes('_') ? fullName.substring(fullName.indexOf('_') + 1) : fullName;
+      const fileNameWithoutUUID = fullName.includes('_')
+        ? fullName.substring(fullName.indexOf('_') + 1)
+        : fullName;
       setPdfFileName(fileNameWithoutUUID);
       setCurrPdfPage(1);
     } else {
@@ -224,13 +225,13 @@ function Bulletin() {
   // 2. handleDownload 함수 수정
   const handleDownload = async () => {
     if (!viewPdfUrl || isDownloading) return; // 중복 클릭 방지
-    
+
     try {
       setIsDownloading(true); // 로딩 시작 및 화면 블록
-      
+
       const response = await fetch(viewPdfUrl);
       if (!response.ok) throw new Error('Download failed');
-      
+
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -252,17 +253,23 @@ function Bulletin() {
 
   return (
     <Container>
+      <TidingsTitle>교회주보</TidingsTitle>
+
       {/* 다운로드 로딩 오버레이 (Portal 사용) */}
       {isDownloading &&
         createPortal(
           <LoadingOverlay>
             <Spinner />
-            <LoadingText>파일을 다운로드 중입니다...<br/>잠시만 기다려 주세요.</LoadingText>
+            <LoadingText>
+              파일을 다운로드 중입니다...
+              <br />
+              잠시만 기다려 주세요.
+            </LoadingText>
           </LoadingOverlay>,
-          document.body
+          document.body,
         )}
+
       <TidingsWrapper>
-        <TidingsTitle onClick={() => setPage(1)}>교회주보</TidingsTitle>
         <SearchForm onSubmit={handleSearch}>
           <SearchInput
             placeholder="주보 제목 검색"
@@ -390,7 +397,10 @@ function Bulletin() {
                 </ZoomControls>
 
                 <ActionButtons>
-                  <IconButton onClick={handleDownload} disabled={isDownloading}>
+                  <IconButton
+                    onClick={handleDownload}
+                    disabled={isDownloading}
+                  >
                     {isDownloading ? '⏳ 준비중...' : '💾 다운로드'}
                   </IconButton>
                   <CloseButton onClick={closeModal}>✕ 닫기</CloseButton>
@@ -512,14 +522,14 @@ function Bulletin() {
                               scale={scale}
                               renderTextLayer={false}
                               renderAnnotationLayer={false}
-                              // 기본적으로 window.devicePixelRatio가 적용되는데, 
+                              // 기본적으로 window.devicePixelRatio가 적용되는데,
                               // 고용량 파일에서는 1로 고정하여 메모리 점유율을 낮추면 렌더링이 성공할 확률이 높습니다.
                               devicePixelRatio={1}
                               loading={<div style={{ color: 'white' }}>페이지 로딩 중...</div>}
-                              
+
                               // 만약 캔버스 모드를 꼭 써야 한다면 아래 주석을 참고하세요.
                               // renderMode="canvas"
-                              // devicePixelRatio={Math.min(2, window.devicePixelRatio)} 
+                              // devicePixelRatio={Math.min(2, window.devicePixelRatio)}
                             />
                           </Document>
                         </motion.div>
@@ -550,7 +560,6 @@ function Bulletin() {
           </FullOverlay>,
           document.body,
         )}
-      
     </Container>
   );
 }
@@ -561,9 +570,6 @@ export default Bulletin;
 
 const Container = styled.div`
   width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 50px 20px 200px;
 `;
 
 const TidingsWrapper = styled.div`
@@ -631,10 +637,21 @@ const EmptyState = styled.div`
   gap: 15px;
 `;
 
-const TidingsTitle = styled.h2`
-  font-size: 2rem;
-  font-weight: bold;
-  cursor: pointer;
+const TidingsTitle = styled.div`
+  font-size: 2vw;
+  height: 3vw;
+  padding: 2vw 0 3vw 0;
+  display: flex;
+  align-items: center;
+  ${({ theme }) => theme.media.tablet} {
+    height: 4vw; /* 예: 60px 고정 */
+    padding: 3vw 0;
+    font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
+  }
 `;
 
 const PostGrid = styled.div`
@@ -1112,7 +1129,11 @@ const Spinner = styled.div`
   animation: spin 1s linear infinite;
 
   @keyframes spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
+    0% {
+      transform: rotate(0deg);
+    }
+    100% {
+      transform: rotate(360deg);
+    }
   }
 `;

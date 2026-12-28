@@ -14,26 +14,26 @@ function Baptism() {
           <BaptismSectionTitle>세례종류 및 자격조건</BaptismSectionTitle>
 
           <BaptismCategory>
-            <BaptismCategoryTitle>가) 학습</BaptismCategoryTitle>
+            <BaptismCategoryTitle>{'가)'} 학습</BaptismCategoryTitle>
             <BaptismItem>(1) 만 14세 이상 등록교인</BaptismItem>
             <BaptismItem>(2) 믿은지 6개월 이상</BaptismItem>
           </BaptismCategory>
 
           <BaptismCategory>
-            <BaptismCategoryTitle>나) 입교</BaptismCategoryTitle>
+            <BaptismCategoryTitle>{'나)'} 입교</BaptismCategoryTitle>
             <BaptismItem>(1) 만 14세 이상 된 등록교인</BaptismItem>
             <BaptismItem>(2) 유아세례를 받은 성도</BaptismItem>
           </BaptismCategory>
 
           <BaptismCategory>
-            <BaptismCategoryTitle>다) 유아세례</BaptismCategoryTitle>
+            <BaptismCategoryTitle>{'다)'} 유아세례</BaptismCategoryTitle>
             <BaptismItem>(1) 만 6세까지</BaptismItem>
             <BaptismItem>(2) 부모 중 1인 이상 세례교인</BaptismItem>
             <BaptismItem>(3) 세례 후 만 14세가 되면 입교 대상자가 됩니다.</BaptismItem>
           </BaptismCategory>
 
           <BaptismCategory>
-            <BaptismCategoryTitle>라) 세례</BaptismCategoryTitle>
+            <BaptismCategoryTitle>{'라)'} 세례</BaptismCategoryTitle>
             <BaptismItem>(1) 만 14세 이상 등록교인</BaptismItem>
             <BaptismItem>(2) 학습세례 후 6개월 이상</BaptismItem>
             <BaptismItem>(3) 구원의 확신이 있는 자</BaptismItem>
@@ -48,7 +48,7 @@ function Baptism() {
   ];
   return (
     <BaptismWrapper>
-      <BaptismTitle>세례 안내</BaptismTitle>
+      <BaptismTitle>세례</BaptismTitle>
       <BaptismTable>
         {rows.map((row, index) => (
           <BaptismRow key={index}>
@@ -68,7 +68,6 @@ const BaptismWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
@@ -78,15 +77,19 @@ const BaptismWrapper = styled.div`
 `;
 
 const BaptismTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
     height: 4vw; /* 예: 60px 고정 */
     padding: 3vw 0;
     font-size: 3vw;
+  }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
   }
 `;
 

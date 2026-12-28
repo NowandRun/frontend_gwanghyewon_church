@@ -27,6 +27,7 @@ function NewPeopleWorship() {
       description: '3주간의 양육교육을 수료하신 분께는 양육수료증을 드립니다.',
     },
   ];
+
   return (
     <NewPeopleWorshipWrapper>
       <NewPeopleWorshipTitle>예배</NewPeopleWorshipTitle>
@@ -56,19 +57,20 @@ const NewPeopleWorshipWrapper = styled.div`
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  margin-bottom: 8vw;
+
   ${({ theme }) => theme.media.tablet} {
     margin-top: 2vw;
   }
+
   ${({ theme }) => theme.media.mobile} {
     position: static;
   }
 `;
 
 const NewPeopleWorshipTitle = styled.div`
-  font-size: 1.5vw;
+  font-size: 2vw;
   height: 3vw;
-  padding: 2vw 0;
+  padding: 2vw 0 3vw 0;
   display: flex;
   align-items: center;
   ${({ theme }) => theme.media.tablet} {
@@ -76,13 +78,22 @@ const NewPeopleWorshipTitle = styled.div`
     padding: 3vw 0;
     font-size: 3vw;
   }
+  ${({ theme }) => theme.media.mobile} {
+    font-size: 5vw;
+    margin-bottom: 2vw;
+  }
 `;
 
 /* ✅ 표 스타일 */
 const NewPeopleWorshipTableWrapper = styled.div`
   display: flex;
   flex-direction: column;
+  width: 100%;
   border-top: 1px solid #e5e5e5;
+
+  ${({ theme }) => theme.media.mobile} {
+    align-items: stretch;
+  }
 `;
 
 const NewPeopleWorshipTableRow = styled.div`
@@ -91,6 +102,8 @@ const NewPeopleWorshipTableRow = styled.div`
   gap: 2vw;
   padding: 2vw 0;
   border-bottom: 1px solid #e5e5e5;
+  width: 100%;
+  box-sizing: border-box;
 
   ${({ theme }) => theme.media.tablet} {
     padding: 3vw 0;
@@ -99,15 +112,16 @@ const NewPeopleWorshipTableRow = styled.div`
 
   ${({ theme }) => theme.media.mobile} {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 1rem;
+    padding: 6vw 0;
   }
 `;
 
 const NewPeopleWorshipIconBoxWrapper = styled.div`
   ${({ theme }) => theme.media.mobile} {
     display: flex;
-    justify-content: center; /* ✅ 중앙 정렬 */
+    justify-content: center;
     align-items: center;
     width: 100%;
   }
@@ -120,6 +134,7 @@ const NewPeopleWorshipIconBox = styled.div`
   display: flex;
   justify-content: center;
   align-items: center;
+
   ${({ theme }) => theme.media.tablet} {
     font-size: 3.5vw;
   }
@@ -133,39 +148,57 @@ const NewPeopleWorshipContentBox = styled.div`
   display: flex;
   flex-direction: column;
   flex: 1;
-  border-left: 1px solid transparent; /* 👈 아이콘 오른쪽 선 투명 처리 */
-  padding-left: 0; /* 기본 padding 제거 */
+  width: 100%;
+  border-left: 1px solid transparent;
+  padding-left: 0;
+
+  ${({ theme }) => theme.media.mobile} {
+    align-items: center;
+    text-align: center;
+  }
 `;
 
 const NewPeopleWorshipStepTitleWrapper = styled.div`
+  width: 100%;
+
   ${({ theme }) => theme.media.mobile} {
+    display: flex;
+    justify-content: center;
+    align-items: center;
     text-align: center;
   }
 `;
 
 const NewPeopleWorshipStepTitle = styled.p`
+  width: 100%;
   color: #00b8b0;
   font-size: 1.5vw;
-  margin-bottom: 0.5rem;
+  margin: 0 0 0.5rem 0;
+
   ${({ theme }) => theme.media.tablet} {
     font-size: 3vw;
   }
 
   ${({ theme }) => theme.media.mobile} {
-    font-size: 3.5vw;
+    font-size: 4vw;
+    text-align: center;
   }
 `;
 
 const NewPeopleWorshipStepDescription = styled.p`
+  width: 100%;
   color: #333;
   line-height: 1.6;
   font-size: 1vw;
+  margin: 0;
   white-space: pre-line;
+
   ${({ theme }) => theme.media.tablet} {
     font-size: 1.6vw;
   }
 
   ${({ theme }) => theme.media.mobile} {
-    font-size: 2.2vw;
+    font-size: 3vw;
+    text-align: center;
   }
 `;
