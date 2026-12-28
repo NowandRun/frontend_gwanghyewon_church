@@ -18,7 +18,6 @@ export { default as VideoDetail } from './VideoDetail/VideoDetail';
 
 export { default as Group } from '../pages/common/Group/Group';
 export { default as NewPeople } from '../pages/common/Group/child/NewPeople';
-export { default as NewPeopleWorship } from '../pages/common/Group/child/NewPeopleWorship';
 export { default as Upbringing } from '../pages/common/Group/child/Upbringing';
 export { default as Baptism } from '../pages/common/Group/child/Baptism';
 export { default as Service } from '../pages/common/Group/child/Service';

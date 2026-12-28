@@ -17,7 +17,6 @@ import {
   Special,
   Group,
   NewPeople,
-  NewPeopleWorship,
   Upbringing,
   Baptism,
   Service,
@@ -52,7 +51,6 @@ export const componentMap: Record<string, React.ComponentType<any>> = {
 
   'group': Group,
   'group/': NewPeople,
-  'group/worship': NewPeopleWorship,
   'group/nurture': Upbringing,
   'group/baptism': Baptism,
   'group/ministration': Service,

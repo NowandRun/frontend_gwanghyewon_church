@@ -84,10 +84,6 @@ export const menuItems = [
         label: '새가족',
       },
       {
-        path: 'worship',
-        label: '예배',
-      },
-      {
         path: 'nurture',
         label: '양육',
       },
