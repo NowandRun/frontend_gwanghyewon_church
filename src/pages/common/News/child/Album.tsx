@@ -331,9 +331,7 @@ function Album() {
 
   return (
     <Container>
-      <TidingsWrapper>
-        <TidingsTitle>교우동정</TidingsTitle>
-      </TidingsWrapper>
+      <TidingsTitle>교우동정</TidingsTitle>
 
       {/* --- 상단: 상세 페이지 섹션 (아이디가 있을 때만 출력) --- */}
       {selectedId && (
@@ -414,90 +412,88 @@ function Album() {
       )}
 
       {/* --- 하단: 전체 게시물 목록 섹션 --- */}
-      <ListSection>
-        <ListHeader>
-          <SectionTitle>{selectedId ? '다른 게시물 보기' : '전체 목록'}</SectionTitle>
+      <ListHeader>
+        <SectionTitle>{selectedId ? '다른 게시물 보기' : '전체 목록'}</SectionTitle>
 
-          {/* --- 검색 UI 추가 --- */}
-          <SearchForm onSubmit={handleSearch}>
-            <SearchInput
-              placeholder="검색어 입력"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <SearchButton type="submit">검색</SearchButton>
-            {searchKeyword && (
-              <ResetBtn
-                type="button"
-                onClick={resetSearch}
-              >
-                초기화
-              </ResetBtn>
-            )}
-          </SearchForm>
-        </ListHeader>
-
-        {listLoading && boards.length === 0 ? (
-          <Message>로딩 중...</Message>
-        ) : boards.length === 0 ? (
-          <Message>
-            {searchKeyword
-              ? `"${searchKeyword}"에 대한 검색 결과가 없습니다.`
-              : '등록된 게시물이 없습니다.'}
-          </Message>
-        ) : (
-          <PostGrid>
-            {boards.map((post: any) => {
-              return (
-                <PostCard
-                  key={post.id}
-                  $isActive={selectedId === post.id}
-                  onClick={() => setSelectedId(post.id)}
-                >
-                  <Thumbnail
-                    src={post.thumbnailUrl || '/default-thumb.png'}
-                    alt="thumb"
-                  />
-                  <PostInfo>
-                    <PostTitle>
-                      {/* 2. 신규일 경우 배지 노출 */}
-                      {isNewPost(post.createdAt) && <NewBadge>NEW</NewBadge>}
-                      {post.title}
-                    </PostTitle>
-                    <PostDate>{dayjs(post.createdAt).format('YYYY.MM.DD')}</PostDate>
-                  </PostInfo>
-                  {selectedId === post.id && <ActiveBadge>읽는 중</ActiveBadge>}
-                </PostCard>
-              );
-            })}
-          </PostGrid>
-        )}
-
-        {/* 페이지네이션 */}
-        <PaginationContainer>
-          <PageButton
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-          >
-            이전
-          </PageButton>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-            <PageNumber
-              key={num}
-              $active={page === num}
-              onClick={() => setPage(num)}
+        {/* --- 검색 UI 추가 --- */}
+        <SearchForm onSubmit={handleSearch}>
+          <SearchInput
+            placeholder="검색어 입력"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+          <SearchButton type="submit">검색</SearchButton>
+          {searchKeyword && (
+            <ResetBtn
+              type="button"
+              onClick={resetSearch}
             >
-              {num}
-            </PageNumber>
-          ))}
-          <PageButton
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
+              초기화
+            </ResetBtn>
+          )}
+        </SearchForm>
+      </ListHeader>
+
+      {listLoading && boards.length === 0 ? (
+        <Message>로딩 중...</Message>
+      ) : boards.length === 0 ? (
+        <Message>
+          {searchKeyword
+            ? `"${searchKeyword}"에 대한 검색 결과가 없습니다.`
+            : '등록된 게시물이 없습니다.'}
+        </Message>
+      ) : (
+        <PostGrid>
+          {boards.map((post: any) => {
+            return (
+              <PostCard
+                key={post.id}
+                $isActive={selectedId === post.id}
+                onClick={() => setSelectedId(post.id)}
+              >
+                <Thumbnail
+                  src={post.thumbnailUrl || '/default-thumb.png'}
+                  alt="thumb"
+                />
+                <PostInfo>
+                  <PostTitle>
+                    {/* 2. 신규일 경우 배지 노출 */}
+                    {isNewPost(post.createdAt) && <NewBadge>NEW</NewBadge>}
+                    {post.title}
+                  </PostTitle>
+                  <PostDate>{dayjs(post.createdAt).format('YYYY.MM.DD')}</PostDate>
+                </PostInfo>
+                {selectedId === post.id && <ActiveBadge>읽는 중</ActiveBadge>}
+              </PostCard>
+            );
+          })}
+        </PostGrid>
+      )}
+
+      {/* 페이지네이션 */}
+      <PaginationContainer>
+        <PageButton
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+          disabled={page === 1}
+        >
+          이전
+        </PageButton>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+          <PageNumber
+            key={num}
+            $active={page === num}
+            onClick={() => setPage(num)}
           >
-            다음
-          </PageButton>
-        </PaginationContainer>
-      </ListSection>
+            {num}
+          </PageNumber>
+        ))}
+        <PageButton
+          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          disabled={page === totalPages}
+        >
+          다음
+        </PageButton>
+      </PaginationContainer>
 
       {/* 이미지 모달 */}
       {modalData && (
@@ -807,10 +803,6 @@ const Container = styled.div`
   width: 100%;
 `;
 
-const TidingsWrapper = styled.div`
-  margin-bottom: 50px;
-`;
-
 const TidingsTitle = styled.div`
   font-size: 2vw;
   height: 3vw;
@@ -975,9 +967,7 @@ const DetailSection = styled.section`
   }
 `;
 
-const ListSection = styled.section`
-  margin-top: 50px;
-`;
+const ListSection = styled.section``;
 
 const SectionTitle = styled.h3`
   font-size: 1.5rem;

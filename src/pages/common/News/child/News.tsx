@@ -482,125 +482,123 @@ function News() {
       )}
 
       {/* --- 하단: 전체 목록 섹션 --- */}
-      <ListSection>
-        <ListHeader>
-          <SectionTitle>{selectedId ? '다른 소식 보기' : '전체 목록'}</SectionTitle>
+      <ListHeader>
+        <SectionTitle>{selectedId ? '다른 소식 보기' : '전체 목록'}</SectionTitle>
 
-          {/* --- 검색창 추가 --- */}
-          <SearchForm onSubmit={handleSearch}>
-            <SearchInput
-              placeholder="제목 또는 작성자 검색"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <SearchButton type="submit">검색</SearchButton>
-            {searchKeyword && (
-              <ResetBtn
-                type="button"
-                onClick={resetSearch}
-              >
-                초기화
-              </ResetBtn>
-            )}
-          </SearchForm>
-        </ListHeader>
-
-        <TableContainer>
-          <BoardTable>
-            <thead>
-              <tr>
-                <th style={{ width: '80px' }}>번호</th>
-                <th>제목</th>
-                <th style={{ width: '120px' }}>작성자</th>
-                <th style={{ width: '120px' }}>작성일</th>
-              </tr>
-            </thead>
-            <tbody>
-              {listLoading && boards.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <Message>불러오는 중...</Message>
-                  </td>
-                </tr>
-              ) : boards.length === 0 ? (
-                <tr>
-                  <td colSpan={4}>
-                    <Message>
-                      {searchKeyword
-                        ? `"${searchKeyword}"에 대한 검색 결과가 없습니다.`
-                        : '등록된 게시물이 없습니다.'}
-                    </Message>
-                  </td>
-                </tr>
-              ) : (
-                boards.map((post: any, index: number) => {
-                  const isCurrent = selectedId === post.id;
-                  const isNotice = post.isPinned;
-                  const displayNum =
-                    totalCount > 0
-                      ? totalCount - ((page - 1) * takeAmount + index)
-                      : boards.length - index;
-
-                  return (
-                    <TableRow
-                      key={post.id}
-                      $isActive={isCurrent}
-                      $isNotice={isNotice}
-                      onClick={() => setSelectedId(post.id)}
-                    >
-                      <td className="num">
-                        {isCurrent ? (
-                          <span className="active-dot">●</span>
-                        ) : isNotice ? (
-                          <NoticeBadge>공지</NoticeBadge>
-                        ) : (
-                          displayNum
-                        )}
-                      </td>
-                      <td className="title-cell">
-                        <div className="title-content">
-                          {isNewPost(post.createdAt) && <NewBadge>NEW</NewBadge>}
-                          <span className="title-text">{post.title}</span>
-                          {isCurrent && <span className="reading-label">읽는 중</span>}
-                          {post.fileUrls && post.fileUrls.length > 0 && (
-                            <span className="file-icon">📎</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="author">{post.author || '관리자'}</td>
-                      <td className="date">{dayjs(post.createdAt).format('YYYY.MM.DD')}</td>
-                    </TableRow>
-                  );
-                })
-              )}
-            </tbody>
-          </BoardTable>
-        </TableContainer>
-
-        <PaginationContainer>
-          <PageButton
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-          >
-            이전
-          </PageButton>
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-            <PageNumber
-              key={num}
-              $active={page === num}
-              onClick={() => setPage(num)}
+        {/* --- 검색창 추가 --- */}
+        <SearchForm onSubmit={handleSearch}>
+          <SearchInput
+            placeholder="제목 또는 작성자 검색"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+          <SearchButton type="submit">검색</SearchButton>
+          {searchKeyword && (
+            <ResetBtn
+              type="button"
+              onClick={resetSearch}
             >
-              {num}
-            </PageNumber>
-          ))}
-          <PageButton
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
+              초기화
+            </ResetBtn>
+          )}
+        </SearchForm>
+      </ListHeader>
+
+      <TableContainer>
+        <BoardTable>
+          <thead>
+            <tr>
+              <th style={{ width: '80px' }}>번호</th>
+              <th>제목</th>
+              <th style={{ width: '120px' }}>작성자</th>
+              <th style={{ width: '120px' }}>작성일</th>
+            </tr>
+          </thead>
+          <tbody>
+            {listLoading && boards.length === 0 ? (
+              <tr>
+                <td colSpan={4}>
+                  <Message>불러오는 중...</Message>
+                </td>
+              </tr>
+            ) : boards.length === 0 ? (
+              <tr>
+                <td colSpan={4}>
+                  <Message>
+                    {searchKeyword
+                      ? `"${searchKeyword}"에 대한 검색 결과가 없습니다.`
+                      : '등록된 게시물이 없습니다.'}
+                  </Message>
+                </td>
+              </tr>
+            ) : (
+              boards.map((post: any, index: number) => {
+                const isCurrent = selectedId === post.id;
+                const isNotice = post.isPinned;
+                const displayNum =
+                  totalCount > 0
+                    ? totalCount - ((page - 1) * takeAmount + index)
+                    : boards.length - index;
+
+                return (
+                  <TableRow
+                    key={post.id}
+                    $isActive={isCurrent}
+                    $isNotice={isNotice}
+                    onClick={() => setSelectedId(post.id)}
+                  >
+                    <td className="num">
+                      {isCurrent ? (
+                        <span className="active-dot">●</span>
+                      ) : isNotice ? (
+                        <NoticeBadge>공지</NoticeBadge>
+                      ) : (
+                        displayNum
+                      )}
+                    </td>
+                    <td className="title-cell">
+                      <div className="title-content">
+                        {isNewPost(post.createdAt) && <NewBadge>NEW</NewBadge>}
+                        <span className="title-text">{post.title}</span>
+                        {isCurrent && <span className="reading-label">읽는 중</span>}
+                        {post.fileUrls && post.fileUrls.length > 0 && (
+                          <span className="file-icon">📎</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="author">{post.author || '관리자'}</td>
+                    <td className="date">{dayjs(post.createdAt).format('YYYY.MM.DD')}</td>
+                  </TableRow>
+                );
+              })
+            )}
+          </tbody>
+        </BoardTable>
+      </TableContainer>
+
+      <PaginationContainer>
+        <PageButton
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+          disabled={page === 1}
+        >
+          이전
+        </PageButton>
+        {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
+          <PageNumber
+            key={num}
+            $active={page === num}
+            onClick={() => setPage(num)}
           >
-            다음
-          </PageButton>
-        </PaginationContainer>
-      </ListSection>
+            {num}
+          </PageNumber>
+        ))}
+        <PageButton
+          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          disabled={page === totalPages}
+        >
+          다음
+        </PageButton>
+      </PaginationContainer>
 
       {modalData && (
         <ImageModal
@@ -988,9 +986,6 @@ const BoardTable = styled.table`
 
 const DetailSection = styled.section`
   margin-bottom: 80px;
-`;
-const ListSection = styled.section`
-  margin-top: 50px;
 `;
 
 const BadgeBase = `
